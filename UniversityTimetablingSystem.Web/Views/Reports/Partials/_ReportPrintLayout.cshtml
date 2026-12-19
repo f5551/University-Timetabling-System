@@ -1,0 +1,21 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+<div class="print-only">
+    @await Html.PartialAsync("Partials/_ReportPrintHeader", Model)
+    @await Html.PartialAsync("Partials/_ReportPrintMetadata", Model)
+    
+    @if (Model.AppliedFilters != null && Model.AppliedFilters.Any())
+    {
+        @await Html.PartialAsync("Partials/_ReportPrintFilters", Model.AppliedFilters)
+    }
+
+    @if (Model.SummaryItems != null && Model.SummaryItems.Any())
+    {
+        @await Html.PartialAsync("Partials/_ReportPrintSummary", Model.SummaryItems)
+    }
+
+    <!-- The actual table or content goes here, rendered by the parent view -->
+</div>

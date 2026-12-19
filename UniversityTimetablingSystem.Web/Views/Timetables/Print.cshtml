@@ -1,0 +1,588 @@
+﻿@model TimetableDetailsVm
+@using UniversityTimetablingSystem.Domain.Enums
+@{ 
+  Layout = null; 
+  ViewData["Title"] = L.T("Print View") + " -- " + Model.Timetable.Name;
+  var isRtl = L.IsRtl();
+  var dir = L.Dir();
+  var lang = L.Lang();
+
+  // Print Configuration Options
+  bool showHeader = ViewBag.ShowHeader ?? true;
+  bool showFooter = ViewBag.ShowFooter ?? true;
+  bool showPrintedBy = ViewBag.ShowPrintedBy ?? true;
+  bool showStatus = ViewBag.ShowStatus ?? true;
+  bool showConflictWarning = ViewBag.ShowConflictWarning ?? true;
+  bool showHolidays = ViewBag.ShowHolidays ?? true;
+  string scope = ViewBag.Scope ?? "Full";
+  string sessionType = ViewBag.SessionType ?? "All";
+  string printedBy = ViewBag.PrintedBy ?? "Admin";
+  string scopeName = ViewBag.ScopeName ?? "";
+
+  bool showLegend = ViewBag.ShowLegend ?? true;
+  bool showPrintDate = ViewBag.ShowPrintDate ?? true;
+  bool showSignature = ViewBag.ShowSignature ?? false;
+  string orientation = ViewBag.Orientation ?? "Landscape";
+  string size = ViewBag.Size ?? "A4";
+  string density = ViewBag.Density ?? "Compact";
+  string colorMode = ViewBag.ColorMode ?? "Color";
+  bool fitToPage = ViewBag.FitToPage ?? true;
+  string pageBreakMode = ViewBag.PageBreak ?? "Continuous";
+
+  bool isStudentPrint = ViewBag.IsStudentPrint ?? true;
+  bool isSingleGroupPrint = Model.Sessions.Select(s => s.GroupId).Distinct().Count() == 1;
+
+  // Days Setup
+  var fullWeek = new List<DayOfWeekEnum> {
+      DayOfWeekEnum.Saturday,
+      DayOfWeekEnum.Sunday,
+      DayOfWeekEnum.Monday,
+      DayOfWeekEnum.Tuesday,
+      DayOfWeekEnum.Wednesday,
+      DayOfWeekEnum.Thursday,
+      DayOfWeekEnum.Friday
+  };
+  
+  var allowedDays = Model.Timetable.GetAllowedDaysList();
+  if (allowedDays == null || !allowedDays.Any())
+  {
+      allowedDays = fullWeek;
+  }
+  
+  var daysToRender = showHolidays ? fullWeek : fullWeek.Where(d => allowedDays.Contains(d)).ToList();
+
+  // Conflicts checking
+  var criticalConflicts = Model.ConflictsList.Where(c => c.Severity == "Critical" && c.Status == "Pending").ToList();
+}
+@functions {
+    public string GetLocalizedCourseName(int id, string defaultVal)
+    {
+        var item = Model.Courses.FirstOrDefault(c => c.Id == id);
+        if (item == null) return defaultVal;
+        return L.Lang() == "ar" ? (item.NameAr ?? item.NameEn) : item.NameEn;
+    }
+    public string GetLocalizedInstructorName(int? id, string defaultVal)
+    {
+        if (!id.HasValue) return L.Lang() == "ar" ? "ط؛ظٹط± ظ…ط³ظ†ط¯" : "TBA";
+        var item = Model.Instructors.FirstOrDefault(i => i.Id == id.Value);
+        if (item == null) return defaultVal;
+        return L.Lang() == "ar" ? (item.NameAr ?? item.NameEn) : item.NameEn;
+    }
+}
+<!doctype html>
+<html lang="@lang" dir="@dir">
+<head>
+  <meta charset="utf-8" />
+  <title>@ViewData["Title"]</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@400;500;600;700&display=swap" />
+  <style>
+    body {
+      background: #fff;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      color: #1e293b;
+      padding: 30px;
+      direction: @dir;
+      font-size: 13px;
+    }
+    .print-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .print-header-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 20px;
+      background: #f8fafc;
+      margin-bottom: 25px;
+    }
+    .print-header-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .print-header-left {
+      flex: 1;
+      min-width: 250px;
+    }
+    .print-header-right {
+      text-align: @(isRtl ? "left" : "right");
+      min-width: 250px;
+    }
+    .timetable-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0;
+      color: #0f172a;
+    }
+    .timetable-subtitle {
+      font-size: 15px;
+      color: #334155;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    .meta-list {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 0;
+      list-style: none;
+    }
+    .meta-list li::after {
+      content: ""¢";
+      margin-left: 12px;
+      color: #cbd5e1;
+    }
+    .meta-list li:last-child::after {
+      content: "";
+    }
+    body[dir="rtl"] .meta-list li::after {
+      content: ""¢";
+      margin-right: 12px;
+      margin-left: 0;
+      color: #cbd5e1;
+    }
+    body[dir="rtl"] .meta-list li:last-child::after {
+      content: "";
+    }
+    .timetable-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 25px;
+      table-layout: fixed;
+    }
+    .timetable-grid th, .timetable-grid td {
+      border: 1px solid #cbd5e1;
+      padding: 8px;
+      vertical-align: top;
+      text-align: center;
+    }
+    .timetable-grid th {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 13px;
+      height: 42px;
+      vertical-align: middle;
+    }
+    .slot-cell {
+      background-color: #f8fafc;
+      font-weight: 500;
+      width: 120px;
+      text-align: center !important;
+      vertical-align: middle !important;
+    }
+    .slot-name {
+      font-size: 12px;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .slot-time {
+      font-size: 10px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .grid-cell {
+      min-height: 80px;
+      background-color: #fff;
+    }
+    .session-block-compact {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #3b82f6;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-bottom: 5px;
+      text-align: start;
+      page-break-inside: avoid;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    body[dir="rtl"] .session-block-compact { border-left: 1px solid #cbd5e1; border-right: 4px solid #3b82f6; }
+    
+    .session-block-compact.type-theory { border-left-color: #3b82f6; }
+    body[dir="rtl"] .session-block-compact.type-theory { border-right-color: #3b82f6; border-left-color: #cbd5e1; }
+    .session-block-compact.type-theory .sbc-badge { background: #dbeafe; color: #1e40af; }
+    
+    .session-block-compact.type-practical { border-left-color: #10b981; }
+    body[dir="rtl"] .session-block-compact.type-practical { border-right-color: #10b981; border-left-color: #cbd5e1; }
+    .session-block-compact.type-practical .sbc-badge { background: #d1fae5; color: #065f46; }
+    
+    .session-block-compact.type-tba { border-left-color: #f59e0b; }
+    body[dir="rtl"] .session-block-compact.type-tba { border-right-color: #f59e0b; border-left-color: #cbd5e1; }
+    .session-block-compact.type-tba .sbc-badge { background: #fef3c7; color: #b45309; }
+    
+    .session-block-compact.type-conflict { border-left-color: #ef4444; }
+    body[dir="rtl"] .session-block-compact.type-conflict { border-right-color: #ef4444; border-left-color: #cbd5e1; }
+    .session-block-compact.type-conflict .sbc-badge { background: #fee2e2; color: #b91c1c; }
+
+    .sbc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .sbc-course { display: flex; flex-direction: column; min-width: 0; }
+    .sbc-code { font-weight: 700; font-size: 11px; color: #0f172a; line-height: 1.2; }
+    .sbc-name { font-size: 9px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; margin-top: 2px; }
+    .sbc-badge { font-size: 8px; font-weight: 700; padding: 2px 4px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; }
+    
+    .sbc-bottom { display: flex; flex-wrap: wrap; gap: 3px 6px; font-size: 9px; color: #64748b; font-weight: 500; line-height: 1.2; margin-top: 2px; }
+    .sbc-bottom span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+    .holiday-cell {
+      background-color: #f1f5f9 !important;
+      background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(148, 163, 184, 0.08) 5px, rgba(148, 163, 184, 0.08) 10px) !important;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      vertical-align: middle !important;
+    }
+    .print-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #475569;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 10px;
+      margin-top: 25px;
+    }
+    
+    body.grayscale-mode {
+      -webkit-filter: grayscale(100%);
+      filter: grayscale(100%);
+    }
+    
+    body.comfortable-density .session-block-compact { padding: 10px 12px; gap: 6px; }
+    body.comfortable-density .timetable-grid th, body.comfortable-density .timetable-grid td { padding: 12px; }
+    body.comfortable-density .sbc-code { font-size: 13px; }
+    body.comfortable-density .sbc-name { font-size: 11px; margin-top: 4px; }
+    body.comfortable-density .sbc-bottom { font-size: 11px; margin-top: 6px; }
+
+    /* Compact / Dense Adjustments */
+    body.compact-density .session-block-compact { padding: 4px 6px; gap: 2px; border-width: 1px; }
+    body.compact-density .timetable-grid th, body.compact-density .timetable-grid td { padding: 4px; }
+    body.compact-density .sbc-code { font-size: 10px; }
+    body.compact-density .sbc-name { font-size: 8px; margin-top: 1px; }
+    body.compact-density .sbc-bottom { font-size: 8px; margin-top: 2px; }
+    body.compact-density .sbc-badge { font-size: 7px; padding: 1px 3px; }
+    body.compact-density .grid-cell { min-height: 60px; }
+    body.compact-density .print-header-card { padding: 10px 15px; margin-bottom: 15px; }
+    body.compact-density .timetable-title { font-size: 18px; }
+
+    /* Single Page Fit Optimization */
+    body.fit-to-page {
+        /* In browsers, zoom works well for print scaling */
+        zoom: 0.95;
+    }
+    body.fit-to-page.compact-density {
+        zoom: 0.9;
+    }
+
+    body.single-group-print.fit-to-page {
+        zoom: 0.85;
+    }
+
+    .approval-print-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 10px;
+    }
+    .approval-print-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 8px;
+        background-color: #fff;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+
+    @@media print {
+      @@page {
+        size: @size @orientation;
+        margin: 5mm; /* reduced margin for better fit */
+      }
+      .print-controls { display: none; }
+      body { padding: 0; font-size: 11px; }
+      
+      /* Fit to Page aggressive rules */
+      body.fit-to-page .print-header-card { margin-bottom: 10px; padding: 0; border: none; background: none; }
+      body.fit-to-page .timetable-grid { margin-bottom: 10px; width: 100%; max-width: 100%; }
+      body.fit-to-page .print-footer { margin-top: 10px; padding-top: 5px; }
+      body.fit-to-page .print-legend { margin-bottom: 10px; padding: 5px; font-size: 9px; }
+
+      body.single-group-print .session-block-compact {
+          padding: 3px 4px;
+          gap: 2px;
+      }
+      body.single-group-print .sbc-group-info { display: none !important; }
+      body.single-group-print .sbc-course-code { font-size: 9px; }
+      body.single-group-print .sbc-course-name { font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; }
+      body.single-group-print .sbc-meta-row { font-size: 8px; }
+      body.single-group-print .sbc-badge { font-size: 7px; padding: 1px 3px; }
+      body.single-group-print .grid-cell { min-height: 50px; }
+      body.single-group-print .timetable-grid th, body.single-group-print .timetable-grid td { padding: 3px; }
+
+      /* Page Break Controls */
+      .timetable-grid tr { page-break-inside: avoid; }
+      .session-block-compact { page-break-inside: avoid; }
+      .approval-print-row { page-break-inside: avoid; }
+      
+      @if (pageBreakMode == "OnePerPage")
+      {
+          <text>
+          .print-header-card { page-break-before: always; }
+          .print-header-card:first-of-type { page-break-before: auto; }
+          </text>
+      }
+
+      .timetable-grid th { background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .slot-cell {
+        background-color: #f8fafc !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .holiday-cell {
+        background-color: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .session-block-compact { border: 1px solid #cbd5e1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .session-block-compact.type-theory .sbc-badge { background: #dbeafe !important; color: #1e40af !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .session-block-compact.type-practical .sbc-badge { background: #d1fae5 !important; color: #065f46 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .session-block-compact.type-tba .sbc-badge { background: #fef3c7 !important; color: #b45309 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .session-block-compact.type-conflict .sbc-badge { background: #fee2e2 !important; color: #b91c1c !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-legend { background: #fff !important; border: 1px solid #cbd5e1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-legend span span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body class="@(colorMode == "Grayscale" ? "grayscale-mode" : "") @(density == "Comfortable" ? "comfortable-density" : "compact-density") @(fitToPage ? "fit-to-page" : "") @(isSingleGroupPrint ? "single-group-print" : "multi-group-print")">
+
+  <!-- Print Controls Panel -->
+  <div class="print-controls">
+    <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> @L.T("Print")</button>
+    <a class="btn btn-outline-secondary btn-sm" href="javascript:history.back()"><i class="bi bi-arrow-left"></i> @L.T("Back")</a>
+  </div>
+
+  @if (showHeader)
+  {
+    <!-- Institutional Header -->
+    <div class="print-header-card">
+      <div class="print-header-grid">
+        <div class="print-header-left">
+          <h1 class="timetable-title">@Model.Timetable.Name</h1>
+          @if (!string.IsNullOrEmpty(scopeName))
+          {
+            <div class="timetable-subtitle">@L.T("Scope"): @scopeName</div>
+          }
+          else
+          {
+            <div class="timetable-subtitle">@L.T("Full Timetable")</div>
+          }
+          
+          <ul class="meta-list">
+            <li><strong>@L.T("Semester"):</strong> @(lang == "ar" ? Model.Timetable.Semester?.NameAr : Model.Timetable.Semester?.NameEn)</li>
+            <li><strong>@L.T("Print Type"):</strong> @L.T(sessionType == "All" ? "All Sessions" : sessionType + " Sessions Only")</li>
+          </ul>
+        </div>
+        <div class="print-header-right">
+          <div style="font-weight: 700; font-size: 15px; color: #0f172a;">@L.T("University")</div>
+          <div style="font-size: 12px; color: #475569; margin-top: 2px;">@L.T("Timetabling System")</div>
+          
+          @if (showStatus)
+          {
+            <div class="mt-2">
+              <strong>@L.T("Timetable Status"):</strong>
+              <span class="badge @(Model.Timetable.Status == TimetableStatus.Published ? "bg-success" : "bg-warning text-dark")">
+                @L.T(Model.DisplayStatus)
+              </span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Error / Warning Banners -->
+  @if (showConflictWarning && criticalConflicts.Any())
+  {
+    <div class="alert alert-danger mb-3 py-2 px-3">
+      <i class="bi bi-exclamation-octagon-fill me-2"></i>
+      <strong>@L.T("Critical Conflict"):</strong> @L.T("This timetable has unresolved critical conflicts.")
+    </div>
+  }
+  
+  @if (showHolidays && ViewBag.HasHolidaysSessions == true)
+  {
+    <div class="alert alert-warning mb-3 py-2 px-3">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <strong>@L.T("Warning"):</strong> @L.T("Some sessions are scheduled on non-study days.")
+    </div>
+  }
+
+  @if (showLegend)
+  {
+    <!-- Color Legend -->
+    <div class="print-legend" style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:15px; padding:10px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:11px;">
+      <strong>@L.T("Color Guide"):</strong>
+      <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#3b82f6;"></span> @L.T("Theory")</span>
+      <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#10b981;"></span> @L.T("Practical") / @L.T("Lab")</span>
+      <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#f59e0b;"></span> @L.T("TBA") / @L.T("Unassigned Instructor")</span>
+      <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#ef4444;"></span> @L.T("Conflict") / @L.T("Issue")</span>
+    </div>
+  }
+
+  <!-- Main Timetable Grid -->
+  <div class="table-responsive">
+    <table class="timetable-grid">
+      <thead>
+        <tr>
+          <th style="width:140px; vertical-align: middle;">@L.T("Day / Time")</th>
+          @foreach (var s in Model.TimeSlots)
+          {
+            <th class="text-center align-middle">
+              <div class="fw-bold" style="white-space: nowrap;" dir="ltr">@DateTime.Today.Add(s.StartTime).ToString("hh:mm tt", new System.Globalization.CultureInfo("en-US")) - @DateTime.Today.Add(s.EndTime).ToString("hh:mm tt", new System.Globalization.CultureInfo("en-US"))</div>
+              <div class="text-muted small mt-1">@((int)(s.EndTime - s.StartTime).TotalMinutes) @L.T("Mins")</div>
+            </th> 
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var d in daysToRender)
+        {
+          bool isAllowedDay = allowedDays.Contains(d);
+          <tr>
+            <td class="slot-cell fw-bold align-middle text-center">@L.T(d.ToString())</td>
+            
+            @if (!isAllowedDay)
+            {
+              <td colspan="@(Model.TimeSlots.Count)" class="holiday-cell text-center align-middle">
+                @L.T("Non-study Day")
+              </td>
+            }
+            else
+            {
+              @foreach (var s in Model.TimeSlots)
+              {
+                var cellSessions = Model.Sessions.Where(x => x.Day == d && x.TimeSlotId == s.Id).ToList();
+                <td class="grid-cell">
+                  @foreach (var ses in cellSessions)
+                  {
+                    @await Html.PartialAsync("_SessionBlock", (ses, false, Model.Timetable.Id))
+                  }
+                </td>
+              }
+            }
+          </tr>
+        }
+        @if (!Model.TimeSlots.Any() || !daysToRender.Any())
+        {
+          <tr>
+            <td colspan="@(Model.TimeSlots.Count + 1)" class="text-center text-muted py-4">@L.T("No configuration available.")</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Print Approval Footer -->
+  <div style="margin-top: 30px; page-break-inside: avoid; border: 1px solid #cbd5e1; border-radius: 6px; padding: 15px; background-color: #f8fafc;">
+    <h5 style="margin-top: 0; margin-bottom: 15px; font-weight: bold; color: #0f172a; display: flex; justify-content: space-between;">
+      <span>@L.T("Approval Status")</span>
+      @if (Model.ShowPrintApprovalAlert)
+      {
+        <span style="font-size: 14px; font-weight: normal; color: #b91c1c;">
+          <i class="bi bi-exclamation-triangle"></i> @L.T("This timetable is not fully approved")
+        </span>
+      }
+      else
+      {
+        <span style="font-size: 14px; font-weight: normal; color: #15803d;">
+          <i class="bi bi-check-circle"></i> @L.T("Fully Approved")
+        </span>
+      }
+    </h5>
+
+    @if (Model.PrintApprovalFooter.Any(x => x.DecisionStatus == "Rejected"))
+    {
+      <div style="margin-bottom: 15px; color: #b91c1c; font-size: 14px;">
+        <i class="bi bi-x-circle"></i> @L.T("This timetable has rejected approval decisions.")
+      </div>
+    }
+
+    <div class="approval-print-row">
+      @foreach (var item in Model.PrintApprovalFooter)
+      {
+        <div class="approval-print-card">
+          <div style="font-weight: 700; font-size: 13px; color: #334155; margin-bottom: 6px;">@item.RoleName</div>
+          <div style="margin-bottom: 6px;">
+            <span class="@item.BadgeCssClass" style="padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+              @if (item.DecisionStatus == "Approved") { <text>&#10003;</text> }
+              else if (item.DecisionStatus == "Rejected") { <text>&#10005;</text> }
+              else if (item.DecisionStatus == "Waiting") { <text>&#9202;</text> }
+              else { <text>&#8987;</text> }
+              @item.DisplayText
+            </span>
+          </div>
+          <div style="font-size: 11px; color: #475569; font-weight: 500;">@(string.IsNullOrWhiteSpace(item.ApproverName) ? "--" : item.ApproverName)</div>
+          <div style="font-size: 10px; color: #64748b; margin-top: 2px;">@(item.DecidedAt?.ToString("yyyy-MM-dd") ?? "--")</div>
+        </div>
+        
+        @if (!isStudentPrint && item.DecisionStatus == "Rejected" && !string.IsNullOrWhiteSpace(item.Comment))
+        {
+          <div style="grid-column: 1 / -1; padding: 6px 10px; color: #b91c1c; font-size: 12px; background-color: #fef2f2; border-radius: 4px; border: 1px solid #fecaca; margin-top: -2px; margin-bottom: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+            <strong>@L.T("Rejection Reason"):</strong> @item.Comment
+          </div>
+        }
+      }
+    </div>
+  </div>
+
+  @if (showSignature)
+  {
+    <div style="margin-top: 50px; display: flex; justify-content: space-around; padding-bottom: 30px;">
+      <div style="text-align: center;">
+        <div style="margin-bottom: 40px; font-weight: bold; color: #0f172a;">@L.T("Prepared By")</div>
+        <div style="border-top: 1px solid #0f172a; width: 180px;"></div>
+      </div>
+      <div style="text-align: center;">
+        <div style="margin-bottom: 40px; font-weight: bold; color: #0f172a;">@L.T("Approved By")</div>
+        <div style="border-top: 1px solid #0f172a; width: 180px;"></div>
+      </div>
+    </div>
+  }
+
+  @if (showFooter)
+  {
+    <!-- Official Print Footer -->
+    <div class="print-footer">
+      <div style="font-size: 0.8em; color: #64748b; margin-bottom: 5px;">
+        <em>@L.T("Lab subgroups shown for practical sessions.")</em>
+      </div>
+      <div>
+        @if (showPrintedBy)
+        {
+          <span>@L.T("Printed By"): <strong>@printedBy</strong></span>
+        }
+      </div>
+      <div>
+        @if (showPrintDate)
+        {
+          <span>@L.T("Printed At"): <strong>@DateTime.Now.ToString("yyyy-MM-dd HH:mm")</strong></span>
+        }
+      </div>
+    </div>
+  }
+
+</body>
+</html>
+

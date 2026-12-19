@@ -1,0 +1,79 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model List<DashboardGeneratedTimetableVm>
+
+<div class="modal-header bg-info text-white">
+    <h5 class="modal-title fw-bold" id="drilldownModalLabel">
+        <i class="bi bi-magic me-2"></i> @L.T("Generated Timetables")
+    </h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body p-0">
+    @if (!Model.Any())
+    {
+        <div class="text-center py-4 text-muted">
+            <i class="bi bi-info-circle fs-3 text-info mb-2 d-block"></i>
+            <p class="mb-0">@L.T("No generated timetables found for the selected filters.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light text-muted small">
+                    <tr>
+                        <th>@L.T("Timetable")</th>
+                        <th class="text-center">@L.T("Scheduled")</th>
+                        <th class="text-center">@L.T("Unscheduled")</th>
+                        <th class="text-center">@L.T("Conflicts")</th>
+                        <th class="text-end pe-3">@L.T("Action")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@item.TimetableName</div>
+                                <div class="small text-muted">@item.ProgramName | @item.StudyYear</div>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-success">@item.ScheduledSessions</span>
+                            </td>
+                            <td class="text-center">
+                                @if (item.UnscheduledSessions > 0)
+                                {
+                                    <span class="badge bg-danger">@item.UnscheduledSessions</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (item.Conflicts > 0)
+                                {
+                                    <span class="badge bg-danger">@item.Conflicts</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td class="text-end pe-3">
+                                @if (!string.IsNullOrEmpty(item.ActionUrl))
+                                {
+                                    <a href="@item.ActionUrl" class="btn btn-sm btn-outline-info">
+                                        @L.T("Review")
+                                    </a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<div class="modal-footer bg-light">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Close")</button>
+</div>

@@ -1,0 +1,134 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.StudentGroupLoadReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Student Group Load Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Student Group Load Report");
+        ViewData["ReportIcon"] = "bi-people";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Student Group Load Report"),
+            ReportCategory = L.T("Timetable Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ScopeLabel = Model.GetTimetableName(Model.TimetableId ?? 0),
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Timetable"), Value = Model.GetTimetableName(Model.TimetableId ?? 0) },
+                new() { Label = L.T("Program"), Value = Model.ProgramId.HasValue ? Model.GetProgramName(Model.ProgramId.Value) : L.T("All") },
+                new() { Label = L.T("Study Year"), Value = Model.StudyYear.HasValue ? Model.StudyYear.ToString()! : L.T("All") }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Groups"), Value = Model.Items.Count.ToString(), Severity = "primary" },
+                new() { Label = L.T("Total Sessions"), Value = Model.Items.Sum(g => g.ScheduledSessions).ToString(), Severity = "info" },
+                new() { Label = L.T("Avg Weekly Hours"), Value = Model.Items.Any() ? Math.Round(Model.Items.Average(g => g.WeeklyHours), 1).ToString() : "0", Severity = "success" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print border-top border-info border-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Timetable") <span class="text-danger">*</span></label>
+                    <select asp-for="TimetableId" asp-items="Model.Timetables" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Timetable") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Program")</label>
+                    <select asp-for="ProgramId" asp-items="Model.Programs" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All Programs") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Study Year")</label>
+                    <input type="number" asp-for="StudyYear" class="form-control form-control-sm" placeholder="@L.T("All")" />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-info text-white btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("StudentGroupLoad")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.TimetableId.HasValue)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive report-table-wrapper print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle report-table print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Student Group")</span><span class="print-label">@L.T("Group")</span></th>
+                                <th>@L.T("Program")</th>
+                                <th><span class="screen-label">@L.T("Study Year")</span><span class="print-label">@L.T("Year")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Scheduled Sessions")</span><span class="print-label">@L.T("Sessions")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Weekly Hours")</span><span class="print-label">@L.T("Hrs")</span></th>
+                                <th>@L.T("Status")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">@L.T("No report data found")</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    string badgeClass = item.Status == "Heavy Load" ? "bg-danger" : "bg-success";
+
+                                    <tr>
+                                        <td class="fw-bold">@item.StudentGroup</td>
+                                        <td>@item.Program</td>
+                                        <td>@item.StudyYear</td>
+                                        <td class="text-center">@item.ScheduledSessions</td>
+                                        <td class="text-center fw-bold">@item.WeeklyHours</td>
+                                        <td><span class="badge @badgeClass">@L.T(item.Status)</span></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Timetable and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-people";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>
+
+<style type="text/css" media="print">
+    /* Specific Column Widths for Student Group Load */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 20%; font-weight: 500 !important; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { width: 40%; }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { width: 10%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 10%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 10%; }
+</style>

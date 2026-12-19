@@ -1,0 +1,229 @@
+@model UniversityTimetablingSystem.Web.ViewModels.BulkGroupSetupRequest
+@{
+    ViewData["Title"] = L.T("Bulk Student Group Setup");
+    var programs = (IEnumerable<dynamic>)ViewBag.Programs;
+    var semesters = (IEnumerable<dynamic>)ViewBag.Semesters;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-diagram-3 text-primary"></i> @L.T("Bulk Group Setup")</h1>
+        <div class="page-subtitle">@L.T("Create or update student groups for an entire program.")</div>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> @L.T("Back")</a>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title text-primary"><i class="bi bi-gear me-2"></i>@L.T("Setup Configuration")</h5>
+                <form id="bulkSetupForm">
+                    <div class="mb-3">
+                        <label class="form-label">@L.T("Program") <span class="text-danger">*</span></label>
+                        <select class="form-select" id="ProgramId" name="ProgramId" required>
+                            <option value="">-- @L.T("Select Program") --</option>
+                            @foreach(var p in programs) { <option value="@p.Id">@p.NameEn (@p.Code)</option> }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">@L.T("Semester") <span class="text-danger">*</span></label>
+                        <select class="form-select" id="SemesterId" name="SemesterId" required>
+                            <option value="">-- @L.T("Select Semester") --</option>
+                            @foreach(var s in semesters) { <option value="@s.Id">@s.NameEn</option> }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">@L.T("Max Study Year")</label>
+                        <input type="number" class="form-control" id="MaxStudyYear" name="MaxStudyYear" value="4" min="1" max="7" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">@L.T("Sections Per Year")</label>
+                        <input type="number" class="form-control" id="NumberOfSections" name="NumberOfSections" value="2" min="1" max="10" />
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="AutoGenerateCode" name="AutoGenerateCode" checked />
+                        <label class="form-check-label" for="AutoGenerateCode">@L.T("Auto Generate Codes")</label>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="AutoGenerateName" name="AutoGenerateName" checked />
+                        <label class="form-check-label" for="AutoGenerateName">@L.T("Auto Generate Names")</label>
+                    </div>
+                    <button type="button" id="btnGenerateGrid" class="btn btn-primary w-100"><i class="bi bi-table"></i> @L.T("Generate Data Grid")</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4 d-none" id="gridCard">
+            <div class="card-body">
+                <h5 class="card-title text-primary"><i class="bi bi-grid-3x3 me-2"></i>@L.T("Data Grid")</h5>
+                <p class="text-muted small">@L.T("Enter student counts for each section. Leave as 0 to skip creation/updating.")</p>
+                <div id="gridContainer" class="table-responsive"></div>
+                <div class="mt-3 text-end">
+                    <button type="button" class="btn btn-info" id="btnPreview"><i class="bi bi-eye"></i> @L.T("Preview Changes")</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4 d-none" id="previewCard">
+            <div class="card-body">
+                <h5 class="card-title text-primary"><i class="bi bi-search me-2"></i>@L.T("Preview Action")</h5>
+                <div id="previewContainer" class="table-responsive"></div>
+                <div class="mt-3 text-end">
+                    <button type="button" class="btn btn-success" id="btnSave"><i class="bi bi-check-circle"></i> @L.T("Confirm & Save")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let currentData = null;
+
+    document.getElementById('btnGenerateGrid')?.addEventListener('click', function() {
+        const form = document.getElementById('bulkSetupForm');
+        if (form && !form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        const maxYears = parseInt(document.getElementById('MaxStudyYear').value, 10);
+        const maxSecs = parseInt(document.getElementById('NumberOfSections').value, 10);
+
+        let html = '<table class="table table-bordered align-middle"><thead><tr><th>Year \\ Section</th>';
+        for (let s = 1; s <= maxSecs; s++) {
+            let letter = String.fromCharCode(64 + s);
+            html += `<th class="text-center">Section ${letter} Students</th>`;
+        }
+        html += '</tr></thead><tbody>';
+
+        for (let y = 1; y <= maxYears; y++) {
+            html += `<tr><td><strong>Year ${y}</strong></td>`;
+            for (let s = 1; s <= maxSecs; s++) {
+                html += `<td><input type="number" class="form-control text-center grid-input" data-year="${y}" data-sec="${s}" value="0" min="0" /></td>`;
+            }
+            html += `</tr>`;
+        }
+        html += '</tbody></table>';
+
+        document.getElementById('gridContainer').innerHTML = html;
+        document.getElementById('gridCard').classList.remove('d-none');
+        document.getElementById('previewCard').classList.add('d-none');
+    });
+
+    document.getElementById('btnPreview')?.addEventListener('click', async function() {
+        const req = {
+            ProgramId: parseInt(document.getElementById('ProgramId').value, 10),
+            SemesterId: parseInt(document.getElementById('SemesterId').value, 10),
+            MaxStudyYear: parseInt(document.getElementById('MaxStudyYear').value, 10),
+            NumberOfSections: parseInt(document.getElementById('NumberOfSections').value, 10),
+            AutoGenerateCode: document.getElementById('AutoGenerateCode').checked,
+            AutoGenerateName: document.getElementById('AutoGenerateName').checked,
+            MarkAllActive: true,
+            Years: []
+        };
+
+        const maxYears = req.MaxStudyYear;
+        const maxSecs = req.NumberOfSections;
+
+        for (let y = 1; y <= maxYears; y++) {
+            let yrItem = { StudyYear: y, Sections: [] };
+            for (let s = 1; s <= maxSecs; s++) {
+                const inp = document.querySelector(`input[data-year="${y}"][data-sec="${s}"]`);
+                let val = parseInt(inp ? inp.value : '0', 10) || 0;
+                yrItem.Sections.push({ Section: s, StudentsCount: val });
+            }
+            req.Years.push(yrItem);
+        }
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        try {
+            const resp = await fetch('@Url.Action("PreviewBulkSetup", "Groups")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(req)
+            });
+            if (!resp.ok) {
+                const txt = await resp.text();
+                alert('Error generating preview: ' + txt);
+                return;
+            }
+            const res = await resp.json();
+            currentData = res;
+            renderPreview(res);
+        } catch (err) {
+            alert('Error generating preview: ' + (err.message || err));
+        }
+    });
+
+    function renderPreview(res) {
+        let html = `<table class="table table-sm table-striped"><thead><tr>
+            <th>@L.T("Year")</th><th>@L.T("Section")</th><th>@L.T("Code")</th><th>@L.T("Name")</th><th>@L.T("Count")</th><th>@L.T("Action")</th>
+        </tr></thead><tbody>`;
+
+        (res.years || []).forEach(y => {
+            (y.sections || []).forEach(s => {
+                if (s.studentsCount > 0) {
+                    let actionBadge = '';
+                    if (s.actionStatus === 'Create') actionBadge = '<span class="badge bg-success">@L.T("Create")</span>';
+                    else if (s.actionStatus === 'Update') actionBadge = '<span class="badge bg-info">@L.T("Update")</span>';
+                    else if (s.actionStatus === 'Locked Metadata / Future Count Update') actionBadge = '<span class="badge bg-warning">Locked Metadata / Future Count Update</span>';
+
+                    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    html += `<tr>
+                        <td>${esc(y.studyYear)}</td>
+                        <td>${esc(s.section)}</td>
+                        <td>${esc(s.code)}</td>
+                        <td>${esc(s.name)}</td>
+                        <td><strong>${esc(s.studentsCount)}</strong></td>
+                        <td>${actionBadge}</td>
+                    </tr>`;
+                }
+            });
+        });
+        html += `</tbody></table>`;
+        
+        document.getElementById('previewContainer').innerHTML = html;
+        document.getElementById('previewCard').classList.remove('d-none');
+    }
+
+    document.getElementById('btnSave')?.addEventListener('click', async function() {
+        if (!currentData) return;
+        const btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="spinner-border spinner-border-sm"></i> Saving...';
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+        try {
+            const resp = await fetch('@Url.Action("SaveBulkSetup", "Groups")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(currentData)
+            });
+            if (!resp.ok) {
+                const txt = await resp.text();
+                alert('Error saving: ' + txt);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-check-circle"></i> Confirm & Save';
+                return;
+            }
+            const res = await resp.json();
+            alert(`Successfully saved. Created: ${res.created}, Updated: ${res.updated}`);
+            window.location.href = '@Url.Action("Index", "Groups")';
+        } catch (err) {
+            alert('Error saving: ' + (err.message || err));
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> Confirm & Save';
+        }
+    });
+</script>
+}

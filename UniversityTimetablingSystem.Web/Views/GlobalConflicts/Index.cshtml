@@ -1,0 +1,141 @@
+@model List<UniversityTimetablingSystem.Domain.Entities.ScheduleConflict>
+@{
+    ViewData["Title"] = L.T("Global Conflict Center");
+    int brokenDraftsCount = ViewBag.BrokenDraftsCount ?? 0;
+}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1"><i class="bi bi-globe text-danger"></i> @L.T("Global Conflict Resolution Center")</h1>
+        <div class="page-subtitle text-muted">@L.T("Manage, monitor, and resolve cross-timetable conflicts (Room, Instructor, and Group double bookings).")</div>
+    </div>
+    <div class="d-flex gap-2">
+        <form asp-action="RecalculateAll" method="post" class="m-0" onsubmit="return confirm('@L.T("This will recalculate conflicts for ALL active timetables. Continue?")');">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-warning fw-semibold shadow-sm text-dark">
+                <i class="bi bi-arrow-repeat"></i> @L.T("Recalculate All")
+            </button>
+        </form>
+    </div>
+</div>
+
+@if (brokenDraftsCount > 0)
+{
+    <div class="alert alert-danger shadow-sm border-danger border-start border-4 mb-4 d-flex align-items-center justify-content-between">
+        <div>
+            <h5 class="alert-heading fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-2"></i> @L.T("Critical System Error Detected")</h5>
+            <p class="mb-0">
+                @L.T("There are") <strong>@brokenDraftsCount</strong> @L.T("timetables in 'Draft' status that actually contain generated sessions. These do NOT hold resources, leading to global overlaps when other timetables are generated.")
+            </p>
+        </div>
+        <form asp-action="RepairDrafts" method="post" class="m-0" onsubmit="return confirm('@L.T("Are you sure? This will change the status of these Drafts to Generated.")');">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-danger fw-bold ms-3 shadow-sm">
+                <i class="bi bi-tools"></i> @L.T("Repair Drafts Now")
+            </button>
+        </form>
+    </div>
+}
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white pt-3 pb-2 border-bottom">
+        <h5 class="card-title fw-bold text-dark mb-0"><i class="bi bi-list-ul me-2 text-primary"></i>@L.T("Cross-Timetable Conflicts")</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">@L.T("Resource Type")</th>
+                        <th>@L.T("Timetable A")</th>
+                        <th>@L.T("Timetable B")</th>
+                        <th>@L.T("Day") / @L.T("Time")</th>
+                        <th>@L.T("Course")</th>
+                        <th>@L.T("Instructor")</th>
+                        <th>@L.T("Group")</th>
+                        <th class="text-end pe-4">@L.T("Actions")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-check-circle fs-1 text-success mb-3 d-block"></i>
+                                <h5>@L.T("No Global Conflicts Found")</h5>
+                                <p class="mb-0">@L.T("All active timetables are perfectly aligned with no cross-resource overlaps.")</p>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var c in Model)
+                        {
+                            var entry1 = c.FirstScheduleEntry;
+                            var entry2 = c.SecondScheduleEntry;
+                            
+                            string resType = c.ConflictType.Replace("CrossTimetable", "").Replace("DoubleBooking", "");
+
+                            <tr>
+                                <td class="ps-4">
+                                    <span class="badge bg-danger">@L.T(resType)</span>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold"><a asp-controller="Timetables" asp-action="Details" asp-route-id="@entry1?.TimetableId" class="text-decoration-none">@entry1?.Timetable?.Name</a></div>
+                                    <div class="small text-muted">@L.T(entry1?.Timetable?.Status.ToString())</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold"><a asp-controller="Timetables" asp-action="Details" asp-route-id="@entry2?.TimetableId" class="text-decoration-none">@entry2?.Timetable?.Name</a></div>
+                                    <div class="small text-muted">@L.T(entry2?.Timetable?.Status.ToString())</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold">@L.T(entry1?.Day.ToString())</div>
+                                    <div class="small text-muted">@entry1?.TimeSlot?.Name</div>
+                                </td>
+                                <td>
+                                    <div class="small text-dark"><strong>@L.T("A:")</strong> @entry1?.Course?.Code</div>
+                                    <div class="small text-dark mt-1"><strong>@L.T("B:")</strong> @entry2?.Course?.Code</div>
+                                </td>
+                                <td>
+                                    <div class="small"><strong>@L.T("A:")</strong> @(L.Lang() == "ar" ? entry1?.Instructor?.NameAr : entry1?.Instructor?.NameEn)</div>
+                                    <div class="small mt-1"><strong>@L.T("B:")</strong> @(L.Lang() == "ar" ? entry2?.Instructor?.NameAr : entry2?.Instructor?.NameEn)</div>
+                                </td>
+                                <td>
+                                    <div class="small"><strong>@L.T("A:")</strong> @entry1?.Group?.Name</div>
+                                    <div class="small mt-1"><strong>@L.T("B:")</strong> @entry2?.Group?.Name</div>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                            @L.T("Resolve")
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                                            <li><h6 class="dropdown-header">@L.T("Timetable A")</h6></li>
+                                            <li>
+                                                <form asp-action="MarkNeedsRevision" asp-route-id="@entry1?.TimetableId" method="post" class="m-0">
+                                                    @Html.AntiForgeryToken()
+                                                    <button class="dropdown-item py-2 text-warning fw-semibold"><i class="bi bi-arrow-down-circle me-2"></i>@L.T("Mark Needs Revision")</button>
+                                                </form>
+                                            </li>
+                                            <li><a class="dropdown-item py-2" asp-controller="Timetables" asp-action="Details" asp-route-id="@entry1?.TimetableId" asp-route-tab="conflicts"><i class="bi bi-box-arrow-up-right me-2 text-primary"></i>@L.T("Open Timetable A")</a></li>
+                                            
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><h6 class="dropdown-header">@L.T("Timetable B")</h6></li>
+                                            <li>
+                                                <form asp-action="MarkNeedsRevision" asp-route-id="@entry2?.TimetableId" method="post" class="m-0">
+                                                    @Html.AntiForgeryToken()
+                                                    <button class="dropdown-item py-2 text-warning fw-semibold"><i class="bi bi-arrow-down-circle me-2"></i>@L.T("Mark Needs Revision")</button>
+                                                </form>
+                                            </li>
+                                            <li><a class="dropdown-item py-2" asp-controller="Timetables" asp-action="Details" asp-route-id="@entry2?.TimetableId" asp-route-tab="conflicts"><i class="bi bi-box-arrow-up-right me-2 text-primary"></i>@L.T("Open Timetable B")</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

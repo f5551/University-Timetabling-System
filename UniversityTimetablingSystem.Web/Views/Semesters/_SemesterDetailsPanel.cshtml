@@ -1,0 +1,34 @@
+@model SemesterReport
+<div class="row g-3">
+    <div class="col-md-12">
+        <h5 class="mb-1">@Model.NameEn <small class="text-muted">/ @Model.NameAr</small></h5>
+        <div class="text-muted small">@Model.AcademicYear · @Model.StartDate.ToString("yyyy-MM-dd") → @Model.EndDate.ToString("yyyy-MM-dd")</div>
+        <div class="mt-2 d-flex align-items-center gap-2">
+            <span class="badge-status @(Model.Status == "Current" ? "badge-current" : Model.Status == "Upcoming" ? "badge-upcoming" : Model.Status == "Completed" ? "badge-completed" : "badge-inactive")">@L.T(Model.Status)</span>
+            <div class="progress progress-thin flex-fill"><div class="progress-bar bg-success" style="width:@Model.CompletionPct%"></div></div>
+            <span class="small text-muted">@Model.CompletionPct% @L.T("complete")</span>
+        </div>
+    </div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Courses")</div><div class="kpi-value">@Model.CoursesCount</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Student Groups")</div><div class="kpi-value">@Model.GroupsCount</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Timetables")</div><div class="kpi-value">@Model.TimetablesCount</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Conflicts")</div><div class="kpi-value @(Model.ConflictsCount > 0 ? "text-danger" : "")">@Model.ConflictsCount</div></div></div>
+    <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">@L.T("Required Sessions")</div><div class="kpi-value">@Model.RequiredSessions</div></div></div>
+    <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">@L.T("Scheduled Sessions")</div><div class="kpi-value">@Model.ScheduledSessions</div></div></div>
+    <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">@L.T("Unscheduled Sessions")</div><div class="kpi-value">@Math.Max(0, Model.RequiredSessions - Model.ScheduledSessions)</div></div></div>
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">@L.T("Issues")</div>
+            <div class="card-body">
+                @if (!Model.Issues.Any())
+                {
+                    <div class="text-success"><i class="bi bi-check-circle"></i> @L.T("This semester is ready for scheduling.")</div>
+                }
+                else
+                {
+                    <ul class="mb-0">@foreach (var issue in Model.Issues.Take(5)){<li>@L.T(issue)</li>}</ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

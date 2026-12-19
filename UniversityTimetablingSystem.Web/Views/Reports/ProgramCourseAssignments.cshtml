@@ -1,0 +1,223 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.ProgramCourseAssignmentReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Program Course Assignment Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Program Course Assignment Report");
+        ViewData["ReportIcon"] = "bi-list-check";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Program Course Assignment Report"),
+            ReportCategory = L.T("Program Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ProgramName = Model.GetProgramName(Model.ProgramId ?? 0),
+            SemesterName = Model.GetSemesterName(Model.SemesterId ?? 0),
+            StudyYear = Model.StudyYear,
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Program"), Value = Model.GetProgramName(Model.ProgramId ?? 0) },
+                new() { Label = L.T("Semester"), Value = Model.GetSemesterName(Model.SemesterId ?? 0) },
+                new() { Label = L.T("Study Year"), Value = Model.StudyYear.HasValue ? Model.StudyYear.ToString()! : L.T("All") },
+                new() { Label = L.T("Status"), Value = string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "All" ? L.T("All") : L.T(Model.StatusFilter) }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Courses"), Value = Model.TotalCourses.ToString(), Severity = "primary" },
+                new() { Label = L.T("Assigned"), Value = Model.AssignedCourses.ToString(), Severity = "success" },
+                new() { Label = L.T("Unassigned"), Value = Model.UnassignedCourses.ToString(), Severity = "danger" },
+                new() { Label = L.T("Without Groups"), Value = Model.CoursesWithoutGroups.ToString(), Severity = "warning" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card no-print">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Program") <span class="text-danger">*</span></label>
+                    <select asp-for="ProgramId" asp-items="Model.Programs" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Program") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Semester") <span class="text-danger">*</span></label>
+                    <select asp-for="SemesterId" asp-items="Model.Semesters" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Semester") --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Study Year")</label>
+                    <select asp-for="StudyYear" class="form-select form-select-sm">
+                        <option value="">@L.T("All")</option>
+                        <option value="1">@L.T("Year 1")</option>
+                        <option value="2">@L.T("Year 2")</option>
+                        <option value="3">@L.T("Year 3")</option>
+                        <option value="4">@L.T("Year 4")</option>
+                        <option value="5">@L.T("Year 5")</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Assignment Status")</label>
+                    <select asp-for="StatusFilter" class="form-select form-select-sm">
+                        <option value="All">@L.T("All")</option>
+                        <option value="Assigned">@L.T("Assigned")</option>
+                        <option value="Unassigned">@L.T("Unassigned")</option>
+                        <option value="MissingGroups">@L.T("Missing Groups")</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("ProgramCourseAssignments")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.ProgramId.HasValue && Model.SemesterId.HasValue)
+    {
+        <div class="row g-3 mb-4 print-kpi-grid no-print">
+            <div class="col-md-2"><div class="card bg-primary text-white text-center p-3"><h3 class="mb-0">@Model.TotalCourses</h3><div class="small">@L.T("Total Courses")</div></div></div>
+            <div class="col-md-2"><div class="card bg-success text-white text-center p-3"><h3 class="mb-0">@Model.AssignedCourses</h3><div class="small">@L.T("Assigned Courses")</div></div></div>
+            <div class="col-md-2"><div class="card bg-danger text-white text-center p-3"><h3 class="mb-0">@Model.UnassignedCourses</h3><div class="small">@L.T("Unassigned Courses")</div></div></div>
+            <div class="col-md-2"><div class="card bg-info text-white text-center p-3"><h3 class="mb-0">@Model.CoursesWithGroups</h3><div class="small">@L.T("With Linked Groups")</div></div></div>
+            <div class="col-md-2"><div class="card bg-warning text-dark text-center p-3"><h3 class="mb-0">@Model.CoursesWithoutGroups</h3><div class="small">@L.T("Without Linked Groups")</div></div></div>
+            <div class="col-md-2"><div class="card bg-secondary text-white text-center p-3"><h3 class="mb-0">@Model.TotalRequiredSessions</h3><div class="small">@L.T("Total Required Sessions")</div></div></div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Course Code")</span><span class="print-label d-none">@L.T("Code")</span></th>
+                                <th><span class="screen-label">@L.T("Course Name")</span><span class="print-label d-none">@L.T("Course")</span></th>
+                                <th><span class="screen-label">@L.T("Study Year")</span><span class="print-label d-none">@L.T("Year")</span></th>
+                                <th><span class="screen-label">@L.T("Semester")</span><span class="print-label d-none">@L.T("Sem")</span></th>
+                                <th><span class="screen-label">@L.T("Required Sessions")</span><span class="print-label d-none">@L.T("Sessions")</span></th>
+                                <th><span class="screen-label">@L.T("Assigned Instructor")</span><span class="print-label d-none">@L.T("Instructor")</span></th>
+                                <th><span class="screen-label">@L.T("Linked Groups")</span><span class="print-label d-none">@L.T("Groups")</span></th>
+                                <th><span class="screen-label">@L.T("Required Room Type")</span><span class="print-label d-none">@L.T("Room")</span></th>
+                                <th>@L.T("Status")</th>
+                                <th><span class="screen-label">@L.T("Data Link Status")</span><span class="print-label d-none">@L.T("Link")</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="9" class="text-center text-muted py-4">
+                                        @if (!Model.ProgramId.HasValue)
+                                        {
+                                            @L.T("Please select a program to view the report")
+                                        }
+                                        else if (Model.StatusFilter == "All" || string.IsNullOrEmpty(Model.StatusFilter))
+                                        {
+                                            @L.T("No courses are linked to this program")
+                                        }
+                                        else
+                                        {
+                                            @L.T("No courses match the selected filters. Try changing Assignment Status to All.")
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    <tr>
+                                        <td><span class="badge bg-light text-dark border">@item.CourseCode</span></td>
+                                        <td class="fw-bold">@item.CourseName</td>
+                                        <td>@item.StudyYear</td>
+                                        <td>@item.SemesterName</td>
+                                        <td>@item.RequiredSessions (T @item.TheoryHours, P @item.PracticalHours, L @item.LabHours)</td>
+                                        <td>
+                                            @if (item.AssignedInstructor == "Unassigned")
+                                            {
+                                                <span class="text-danger fw-bold"><i class="bi bi-x-circle"></i> @L.T("Unassigned")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-success"><i class="bi bi-check-circle"></i> @item.AssignedInstructor</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (string.IsNullOrEmpty(item.LinkedGroups))
+                                            {
+                                                <span class="text-warning fw-bold"><i class="bi bi-exclamation-triangle"></i> @L.T("Missing")</span>
+                                            }
+                                            else
+                                            {
+                                                @item.LinkedGroups
+                                            }
+                                        </td>
+                                        <td>@item.RequiredRoomType</td>
+                                        <td>
+                                            @if (item.Status == "Ready")
+                                            {
+                                                <span class="badge bg-success">@L.T("Ready")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">@L.T(item.Status)</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(item.Source))
+                                            {
+                                                <span class="badge @(item.Source.Contains("Legacy") ? "bg-warning text-dark" : "bg-secondary") screen-label">@L.T(item.Source)</span>
+                                                <span class="badge @(item.Source.Contains("Legacy") ? "bg-warning text-dark" : "bg-secondary") print-label d-none">
+                                                    @if(item.Source.Contains("Legacy")) { <text>Lgc</text> }
+                                                    else if(item.Source == "Plan Item Link") { <text>Plan</text> }
+                                                    else if(item.Source == "Scheduled Only") { <text>Sched</text> }
+                                                    else { @L.T(item.Source) }
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        @await Html.PartialAsync("Partials/_ReportEmptyState")
+    }
+</div>
+
+<style type="text/css" media="print">
+    /* Specific Column Widths for this report only */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 6%; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { 
+        width: 22%;
+        font-weight: 500 !important;
+    }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 5%; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { 
+        width: 9%; 
+        white-space: nowrap !important;
+    }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 11%; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 18%; }
+    .reports-page table.print-report-table th:nth-child(7), .reports-page table.print-report-table td:nth-child(7) { width: 11%; }
+    .reports-page table.print-report-table th:nth-child(8), .reports-page table.print-report-table td:nth-child(8) { width: 7%; }
+    .reports-page table.print-report-table th:nth-child(9), .reports-page table.print-report-table td:nth-child(9) { width: 11%; }
+</style>

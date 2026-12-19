@@ -1,0 +1,183 @@
+/* ---------------------------------------------------------------------
+   site.css — legacy shim
+   The Premium Academic Operations UI design system now lives in:
+     theme.css, layout.css, components.css, dashboard.css, pages.css
+   Loaded individually via _Layout.cshtml. This file is intentionally
+   kept tiny for backwards compatibility.
+   --------------------------------------------------------------------- */
+
+.row-highlight td { background-color: rgba(var(--bs-primary-rgb), 0.15) !important; transition: background-color 1s ease-in-out; }
+.row-main { transition: background-color 1s ease-in-out; }
+/* ==========================================================================
+   Sequential Approval Workflow Stepper UI
+   ========================================================================== */
+
+:root {
+    --approval-approved-bg: #d1e7dd;
+    --approval-approved-border: #a3cfbb;
+    --approval-approved-text: #0f5132;
+    --approval-approved-icon-bg: #198754;
+
+    --approval-pending-bg: #fff3cd;
+    --approval-pending-border: #ffe69c;
+    --approval-pending-text: #664d03;
+    --approval-pending-icon-bg: #ffc107;
+
+    --approval-waiting-bg: #f8f9fa;
+    --approval-waiting-border: #e9ecef;
+    --approval-waiting-text: #6c757d;
+    --approval-waiting-icon-bg: #adb5bd;
+
+    --approval-rejected-bg: #f8d7da;
+    --approval-rejected-border: #f1aeb5;
+    --approval-rejected-text: #842029;
+    --approval-rejected-icon-bg: #dc3545;
+}
+
+.approval-workflow-modern {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: relative;
+    padding: 1rem 0;
+}
+
+@media (min-width: 768px) {
+    .approval-workflow-modern {
+        flex-direction: row;
+        align-items: stretch;
+    }
+}
+
+.approval-step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 1;
+}
+
+.approval-step-card {
+    background-color: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Connector Lines */
+.approval-connector {
+    display: none;
+    background-color: var(--approval-waiting-border);
+    z-index: 0;
+    transition: background-color 0.3s ease;
+}
+
+@media (min-width: 768px) {
+    .approval-connector {
+        display: block;
+        position: absolute;
+        top: 2.5rem; /* Align with center of 48px icons */
+        height: 4px;
+    }
+}
+
+.approval-connector.active {
+    background-color: var(--approval-approved-icon-bg);
+}
+
+.approval-connector.rejected {
+    background-color: var(--approval-rejected-border);
+    border-top: 2px dashed var(--approval-rejected-icon-bg);
+    background-color: transparent;
+}
+
+/* Card States */
+.approval-step.approved .approval-step-card {
+    border-color: var(--approval-approved-border);
+    box-shadow: 0 0.25rem 0.5rem rgba(25, 135, 84, 0.15);
+}
+.approval-step.approved .step-icon {
+    background-color: var(--approval-approved-icon-bg);
+    color: white;
+}
+.approval-step.approved .card-top-bar {
+    background-color: var(--approval-approved-icon-bg);
+}
+
+.approval-step.pending .approval-step-card {
+    border-color: var(--approval-pending-border);
+    box-shadow: 0 0 0 0.25rem rgba(255, 193, 7, 0.25);
+    transform: translateY(-2px);
+}
+.approval-step.pending .step-icon {
+    background-color: var(--approval-pending-icon-bg);
+    color: var(--approval-pending-text);
+}
+.approval-step.pending .card-top-bar {
+    background-color: var(--approval-pending-icon-bg);
+}
+
+.approval-step.waiting .approval-step-card {
+    border-color: var(--approval-waiting-border);
+    opacity: 0.8;
+}
+.approval-step.waiting .step-icon {
+    background-color: var(--approval-waiting-icon-bg);
+    color: white;
+}
+.approval-step.waiting .card-top-bar {
+    background-color: var(--approval-waiting-icon-bg);
+}
+
+.approval-step.rejected .approval-step-card {
+    border-color: var(--approval-rejected-border);
+    box-shadow: 0 0.25rem 0.5rem rgba(220, 53, 69, 0.15);
+}
+.approval-step.rejected .step-icon {
+    background-color: var(--approval-rejected-icon-bg);
+    color: white;
+}
+.approval-step.rejected .card-top-bar {
+    background-color: var(--approval-rejected-icon-bg);
+}
+
+.card-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+}
+
+.step-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    z-index: 2;
+    position: relative;
+    border: 4px solid white;
+}
+
+/* RTL Overrides */
+html[dir='rtl'] .configuration-page,
+html[dir='rtl'] .academic-data-page {
+    direction: rtl;
+    text-align: right;
+}
+html[dir='rtl'] input,
+html[dir='rtl'] select {
+    text-align: right;
+}
+

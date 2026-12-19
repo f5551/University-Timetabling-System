@@ -1,0 +1,893 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model SmartDashboardVm
+@{
+    ViewData["Title"] = L.T("Dashboard");
+}
+
+@section Styles {
+    <style>
+        .smart-dashboard .pipeline-card {
+            border-radius: 12px;
+            border: none;
+        }
+        .smart-dashboard .pipeline-item {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            flex: 1;
+            margin: 0 5px;
+        }
+        .smart-dashboard .pipeline-item .count {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .smart-dashboard .dashboard-mini-table {
+            font-size: 0.9rem;
+        }
+
+        /* Filter Bar CSS */
+        .dashboard-filter-panel {
+            background: #ffffff;
+            border: 1px solid #e6eaf2;
+            border-radius: 18px;
+            padding: 14px 16px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+            margin-bottom: 18px;
+        }
+
+        .dashboard-filter-grid {
+            display: grid;
+            grid-template-columns:
+                minmax(160px, 1.1fr)
+                minmax(160px, 1.1fr)
+                minmax(160px, 1.1fr)
+                minmax(180px, 1.25fr)
+                minmax(120px, 0.75fr)
+                minmax(120px, 0.75fr)
+                auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .dashboard-filter-item label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .dashboard-filter-item .form-select,
+        .dashboard-filter-item .form-control {
+            height: 38px;
+            border-radius: 10px;
+            border-color: #dbe3ef;
+            font-size: 13px;
+            box-shadow: none;
+        }
+
+        .dashboard-filter-item .form-select:focus,
+        .dashboard-filter-item .form-control:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .dashboard-filter-actions {
+            display: flex;
+            align-items: end;
+            gap: 8px;
+            min-width: 210px;
+        }
+
+        .dashboard-filter-btn,
+        .dashboard-filter-reset {
+            height: 38px;
+            border-radius: 10px;
+            font-weight: 700;
+            padding-inline: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            white-space: nowrap;
+        }
+
+        .dashboard-filter-btn {
+            min-width: 130px;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+        }
+
+        .dashboard-filter-reset {
+            border: 1px solid #dbe3ef;
+            color: #0f172a;
+            background: #ffffff;
+        }
+
+        /* KPI Cards CSS */
+        .dashboard-kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .dashboard-kpi-card {
+            background: #ffffff;
+            border: 1px solid #e8edf5;
+            border-radius: 18px;
+            min-height: 118px;
+            padding: 16px 14px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .dashboard-kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: #cdd9ec;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+        }
+
+        .dashboard-kpi-content {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            height: 100%;
+        }
+
+        .dashboard-kpi-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+            line-height: 1.25;
+            min-height: 30px;
+        }
+
+        .dashboard-kpi-value {
+            margin-top: 4px;
+            font-size: 24px;
+            line-height: 1;
+            font-weight: 900;
+            color: #0f172a;
+        }
+
+        .dashboard-kpi-link {
+            margin-top: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #2563eb;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .dashboard-kpi-link:hover {
+            color: #1d4ed8;
+            text-decoration: underline;
+        }
+
+        .dashboard-kpi-icon {
+            width: 42px;
+            height: 42px;
+            min-width: 42px;
+            border-radius: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .dashboard-kpi-icon--success,
+        .dashboard-kpi-icon--good {
+            background: #dcfce7;
+            color: #059669;
+        }
+
+        .dashboard-kpi-icon--warning {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .dashboard-kpi-icon--danger,
+        .dashboard-kpi-icon--critical {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .dashboard-kpi-icon--info,
+        .dashboard-kpi-icon--primary {
+            background: #e0e7ff;
+            color: #4f46e5;
+        }
+
+        .dashboard-kpi-icon--neutral,
+        .dashboard-kpi-icon--secondary {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        /* Responsive */
+        @@media (max-width: 1500px) {
+            .dashboard-kpi-strip {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        @@media (max-width: 1200px) {
+            .dashboard-filter-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .dashboard-filter-actions {
+                grid-column: span 3;
+                justify-content: flex-end;
+            }
+        }
+
+        @@media (max-width: 992px) {
+            .dashboard-filter-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .dashboard-filter-actions {
+                grid-column: span 2;
+                justify-content: flex-start;
+            }
+            .dashboard-kpi-strip {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @@media (max-width: 576px) {
+            .dashboard-filter-panel {
+                padding: 12px;
+                border-radius: 14px;
+            }
+            .dashboard-filter-grid {
+                grid-template-columns: 1fr;
+            }
+            .dashboard-filter-actions {
+                grid-column: auto;
+                flex-direction: column;
+                align-items: stretch;
+                min-width: 0;
+            }
+            .dashboard-filter-btn,
+            .dashboard-filter-reset {
+                width: 100%;
+            }
+            .dashboard-kpi-strip {
+                grid-template-columns: 1fr;
+            }
+            .dashboard-kpi-card {
+                min-height: 108px;
+            }
+        }
+    </style>
+}
+
+<div class="smart-dashboard">
+    <div class="mb-4 d-flex justify-content-between align-items-center">
+        <div>
+            <h2 class="mb-1 fw-bold">@L.T("Operational Dashboard")</h2>
+            <p class="text-muted mb-0">@L.T("System overview and real-time analytics")</p>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="get" asp-action="Index" class="dashboard-filter-panel">
+        <div class="dashboard-filter-grid">
+
+            <div class="dashboard-filter-item">
+                <label>@L.T("Semester")</label>
+                <select name="SemesterId" id="filterSemester" class="form-select form-select-sm">
+                    <option value="">@L.T("All Semesters")</option>
+                    @foreach (var sem in Model.Semesters)
+                    {
+                        if (Model.Filters.SemesterId?.ToString() == sem.Value) { <option value="@sem.Value" selected>@sem.Text</option> }
+                        else { <option value="@sem.Value">@sem.Text</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-item">
+                <label>@L.T("College")</label>
+                <select name="CollegeId" id="filterCollege" class="form-select form-select-sm">
+                    <option value="">@L.T("All Colleges")</option>
+                    @foreach (var col in Model.Colleges)
+                    {
+                        if (Model.Filters.CollegeId?.ToString() == col.Value) { <option value="@col.Value" selected>@col.Text</option> }
+                        else { <option value="@col.Value">@col.Text</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-item">
+                <label>@L.T("Department")</label>
+                <select name="DepartmentId" id="filterDepartment" class="form-select form-select-sm">
+                    <option value="">@L.T("All Departments")</option>
+                    @foreach (var dept in Model.Departments)
+                    {
+                        if (Model.Filters.DepartmentId?.ToString() == dept.Value) { <option value="@dept.Value" selected>@dept.Text</option> }
+                        else { <option value="@dept.Value">@dept.Text</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-item">
+                <label>@L.T("Program")</label>
+                <select name="ProgramId" id="filterProgram" class="form-select form-select-sm">
+                    <option value="">@L.T("All Programs")</option>
+                    @foreach (var prog in Model.Programs)
+                    {
+                        if (Model.Filters.ProgramId?.ToString() == prog.Value) { <option value="@prog.Value" selected>@prog.Text</option> }
+                        else { <option value="@prog.Value">@prog.Text</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-item dashboard-filter-small">
+                <label>@L.T("Study Year")</label>
+                <select name="StudyYear" id="filterStudyYear" class="form-select form-select-sm">
+                    <option value="">@L.T("All Years")</option>
+                    @foreach (var year in Model.StudyYears)
+                    {
+                        if (Model.Filters.StudyYear?.ToString() == year.Value) { <option value="@year.Value" selected>@year.Text</option> }
+                        else { <option value="@year.Value">@year.Text</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-item dashboard-filter-small">
+                <label>@L.T("Scope")</label>
+                <select name="Scope" id="filterScope" class="form-select form-select-sm">
+                    @{
+                        var scopes = new Dictionary<string, string> {
+                            { "All", "All" },
+                            { "Published", "Published Only" },
+                            { "ActiveResourceHolding", "Active (Resource Holding)" },
+                            { "UnderReview", "Under Review" },
+                            { "NeedsAction", "Needs Action" }
+                        };
+                    }
+                    @foreach (var sc in scopes)
+                    {
+                        if (Model.Filters.Scope == sc.Key || (string.IsNullOrEmpty(Model.Filters.Scope) && sc.Key == "All")) 
+                        { <option value="@sc.Key" selected>@L.T(sc.Value)</option> }
+                        else 
+                        { <option value="@sc.Key">@L.T(sc.Value)</option> }
+                    }
+                </select>
+            </div>
+
+            <div class="dashboard-filter-actions">
+                <button type="submit" class="btn btn-primary btn-sm dashboard-filter-btn">
+                    <i class="bi bi-filter"></i>
+                    @L.T("Apply")
+                </button>
+
+                <a href="/Dashboard" class="btn btn-light btn-sm dashboard-filter-reset">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    @L.T("Reset")
+                </a>
+            </div>
+
+        </div>
+    </form>
+
+    @if (!Model.RecentTimetables.Any())
+    {
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-1"></i>
+            <h5 class="mt-3">@L.T("No timetables found for the selected filters.")</h5>
+            <p>@L.T("Try adjusting your filters or create a new timetable.")</p>
+        </div>
+    }
+    else
+    {
+        <!-- Executive KPIs -->
+        <div class="dashboard-kpi-strip">
+            @foreach (var kpi in Model.Kpis)
+            {
+                <div class="dashboard-kpi-card">
+                    <div class="dashboard-kpi-content">
+                        <div>
+                            <div class="dashboard-kpi-label">@L.T(kpi.Title)</div>
+                            <div class="dashboard-kpi-value">@kpi.Count</div>
+                            @if (!string.IsNullOrEmpty(kpi.ActionUrl))
+                            {
+                                <a href="@kpi.ActionUrl" class="dashboard-kpi-link">
+                                    @L.T(kpi.ActionText ?? "View details") <span>&rarr;</span>
+                                </a>
+                            }
+                        </div>
+
+                        <div class="dashboard-kpi-icon dashboard-kpi-icon--@kpi.Severity">
+                            <i class="bi @kpi.Icon"></i>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Timetable Pipeline -->
+        <div class="card pipeline-card shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                <h5 class="fw-bold mb-0">@L.T("Timetable Pipeline")</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    @foreach (var item in Model.TimetablePipeline.Where(p => p.Status != "Archived"))
+                    {
+                        <a href="@item.ActionUrl" class="pipeline-item text-decoration-none text-dark">
+                            <div class="text-muted small fw-bold mb-1">@L.T(item.Status)</div>
+                            <div class="count text-@item.CssClass">@item.Count</div>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Timetables -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">@L.T("Recent Timetables")</h5>
+                <a href="/Timetables" class="btn btn-sm btn-outline-primary">@L.T("View All")</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover dashboard-mini-table mb-0 align-middle">
+                        <thead class="table-light text-muted">
+                            <tr>
+                                <th>@L.T("Timetable")</th>
+                                <th>@L.T("Program")</th>
+                                <th>@L.T("Status")</th>
+                                <th class="text-center">@L.T("Sessions")</th>
+                                <th class="text-center">@L.T("Unscheduled")</th>
+                                <th class="text-center">@L.T("Conflicts")</th>
+                                <th class="text-center">@L.T("Completion")</th>
+                                <th class="text-end pe-3">@L.T("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in Model.RecentTimetables)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@t.Name</div>
+                                        <div class="text-muted small">@t.Semester</div>
+                                    </td>
+                                    <td>
+                                        <div>@t.Program</div>
+                                        <div class="text-muted small">@t.StudyYear</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @t.StatusCssClass">@L.TranslateTimetableStatus(t.Status)</span>
+                                    </td>
+                                    <td class="text-center">@t.ScheduledSessions</td>
+                                    <td class="text-center">
+                                        @if (t.UnscheduledSessions > 0)
+                                        {
+                                            <span class="badge bg-danger">@t.UnscheduledSessions</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (t.Conflicts > 0)
+                                        {
+                                            <span class="badge bg-danger">@t.Conflicts</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="progress" style="height: 6px; width: 60px; margin: 0 auto;" title="@t.CompletionPercentage%">
+                                            <div class="progress-bar @(t.CompletionPercentage == 100 ? "bg-success" : "bg-primary")" role="progressbar" style="width: @t.CompletionPercentage%;" aria-valuenow="@t.CompletionPercentage" aria-valuemin="0" aria-valuemax="100"></div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <a href="@t.DetailsUrl" class="btn btn-sm btn-light" data-bs-toggle="tooltip" title="@L.T("View Details")">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (Model.DataQuality.Any())
+    {
+        <!-- Data Quality Center -->
+        <h5 class="fw-bold mb-3 mt-5" id="data-health">@L.T("Scheduling Readiness & Data Health")</h5>
+        <div class="row g-3 mb-4">
+            @foreach (var issue in Model.DataQuality)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 border-0" style="border-left: 4px solid var(--bs-@issue.Severity) !important;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="fw-bold text-dark mb-0">@L.T(issue.Title)</h6>
+                                <span class="badge bg-@issue.Severity rounded-pill">@issue.Count</span>
+                            </div>
+                            <p class="text-muted small mb-3">@L.T(issue.Recommendation)</p>
+                            @if (!string.IsNullOrEmpty(issue.ActionUrl))
+                            {
+                                <a href="@issue.ActionUrl" class="btn btn-sm btn-outline-@issue.Severity w-100">
+                                    @L.T("Resolve Issue")
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Resource Analytics (Rooms & Instructors) -->
+    <div class="row g-4 mt-2 mb-5">
+        <!-- Room Analytics -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100 border-0 pipeline-card">
+                <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-door-open text-primary me-2"></i>@L.T("Room Analytics")</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-4 g-2">
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("Total")</div>
+                            <div class="fw-bold fs-5">@Model.Rooms.TotalRooms</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("Used")</div>
+                            <div class="fw-bold fs-5 text-success">@Model.Rooms.UsedRooms</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("Unused")</div>
+                            <div class="fw-bold fs-5 text-warning">@Model.Rooms.UnusedRooms</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("Average Utilization")</div>
+                            <div class="fw-bold fs-5 text-primary">@Model.Rooms.AverageUtilization%</div>
+                        </div>
+                    </div>
+
+                    @if (Model.Rooms.TopRooms.Any())
+                    {
+                        <h6 class="fw-bold small text-muted text-uppercase">@L.T("Top Utilized Rooms")</h6>
+                        <ul class="list-group list-group-flush dashboard-mini-table">
+                            @foreach (var r in Model.Rooms.TopRooms)
+                            {
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center bg-transparent">
+                                    <span class="fw-semibold">@r.RoomName</span>
+                                    <div class="text-end">
+                                        <div class="fw-bold">@r.UtilizationPercentage%</div>
+                                        <small class="text-muted">@r.SessionsCount @L.T("Sessions")</small>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructor Analytics -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100 border-0 pipeline-card">
+                <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-person-video3 text-success me-2"></i>@L.T("Instructor Analytics")</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-4 g-2">
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("Total")</div>
+                            <div class="fw-bold fs-5">@Model.Instructors.TotalInstructors</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("High Load")</div>
+                            <div class="fw-bold fs-5 text-danger">@Model.Instructors.HighLoad</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("No Load")</div>
+                            <div class="fw-bold fs-5 text-warning">@Model.Instructors.NoLoad</div>
+                        </div>
+                        <div class="col-3">
+                            <div class="small text-muted">@L.T("No Avail.")</div>
+                            <div class="fw-bold fs-5 text-secondary">@Model.Instructors.WithoutAvailability</div>
+                        </div>
+                    </div>
+
+                    @if (Model.Instructors.TopInstructors.Any())
+                    {
+                        <h6 class="fw-bold small text-muted text-uppercase">@L.T("Highest Load Instructors")</h6>
+                        <ul class="list-group list-group-flush dashboard-mini-table">
+                            @foreach (var inst in Model.Instructors.TopInstructors)
+                            {
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center bg-transparent">
+                                    <span class="fw-semibold">@inst.InstructorName</span>
+                                    <div class="text-end">
+                                        <div class="fw-bold">
+                                            @if (inst.LoadLevel == "High") { <span class="badge bg-danger">@L.T("High")</span> }
+                                            else if (inst.LoadLevel == "Moderate") { <span class="badge bg-warning text-dark">@L.T("Mod")</span> }
+                                            else { <span class="badge bg-success">@L.T("Low")</span> }
+                                        </div>
+                                        <small class="text-muted">@inst.SessionsCount @L.T("sessions")</small>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phase 3: Smart Insights & Operations -->
+    <div class="row g-4 mb-5">
+        <!-- Smart Insights -->
+        <div class="col-lg-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-lightbulb-fill text-warning me-2"></i>@L.T("Smart Insights")</h5>
+            <div class="d-flex flex-column gap-3">
+                @if (!Model.SmartInsights.Any())
+                {
+                    <div class="alert alert-secondary mb-0">@L.T("No new insights at this time.")</div>
+                }
+                @foreach (var insight in Model.SmartInsights)
+                {
+                    string iconClass = insight.Severity == "danger" ? "bi-exclamation-octagon" : insight.Severity == "warning" ? "bi-shield-exclamation" : insight.Severity == "success" ? "bi-check-circle" : "bi-info-circle";
+                    
+                    <div class="alert alert-@insight.Severity d-flex align-items-start mb-0 shadow-sm border-0" style="border-left: 4px solid var(--bs-@insight.Severity) !important;">
+                        <i class="bi @iconClass fs-4 me-3 mt-1"></i>
+                        <div>
+                            <h6 class="fw-bold mb-1">@L.T(insight.Title)</h6>
+                            <p class="small mb-0">@L.T(insight.Message)</p>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Unscheduled & Conflicts -->
+        <div class="col-lg-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-shield-exclamation text-danger me-2"></i>@L.T("Scheduling Issues")</h5>
+            
+            <div class="card shadow-sm border-0 mb-3 pipeline-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">@L.T("Unscheduled Sessions")</h6>
+                        <span class="badge bg-danger rounded-pill">@Model.Unscheduled.TotalUnscheduled</span>
+                    </div>
+                    @if (Model.Unscheduled.Reasons.Any())
+                    {
+                        <ul class="list-unstyled small mb-0 mt-3">
+                            @foreach (var reason in Model.Unscheduled.Reasons)
+                            {
+                                <li class="d-flex justify-content-between mb-1">
+                                    <span class="text-muted text-truncate me-2">@L.T(reason.Reason)</span>
+                                    <span class="fw-semibold">@reason.Count</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 pipeline-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">@L.T("Active Conflicts")</h6>
+                        <span class="badge bg-danger rounded-pill">@Model.Conflicts.TotalConflicts</span>
+                    </div>
+                    <ul class="list-unstyled small mb-0 mt-3">
+                        <li class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">@L.T("Room Double Bookings")</span>
+                            <span class="fw-semibold">@Model.Conflicts.RoomConflicts</span>
+                        </li>
+                        <li class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">@L.T("Instructor Double Bookings")</span>
+                            <span class="fw-semibold">@Model.Conflicts.InstructorConflicts</span>
+                        </li>
+                        <li class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">@L.T("Group Double Bookings")</span>
+                            <span class="fw-semibold">@Model.Conflicts.GroupConflicts</span>
+                        </li>
+                        <li class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">@L.T("Global Constraints")</span>
+                            <span class="fw-semibold">@Model.Conflicts.GlobalConflicts</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Approvals Overview -->
+        <div class="col-lg-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-check2-square text-primary me-2"></i>@L.T("Approval Workflow")</h5>
+            <div class="card shadow-sm border-0 pipeline-card h-100">
+                <div class="card-body">
+                    <div class="row text-center mb-3 g-2 border-bottom pb-3">
+                        <div class="col-6">
+                            <div class="small text-muted">@L.T("Under Review")</div>
+                            <div class="fw-bold fs-5 text-warning">@Model.Approvals.UnderReviewTotal</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small text-muted">@L.T("Needs Revision")</div>
+                            <div class="fw-bold fs-5 text-danger">@Model.Approvals.NeedsRevision</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row text-center mb-4 g-2">
+                        <div class="col-4">
+                            <div class="small text-muted" style="font-size:0.7rem;">@L.T("Pending Head")</div>
+                            <div class="fw-bold text-dark">@Model.Approvals.PendingAtHead</div>
+                        </div>
+                        <div class="col-4 border-start border-end">
+                            <div class="small text-muted" style="font-size:0.7rem;">@L.T("Pending Quality")</div>
+                            <div class="fw-bold text-dark">@Model.Approvals.PendingAtQuality</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted" style="font-size:0.7rem;">@L.T("Pending Dean")</div>
+                            <div class="fw-bold text-dark">@Model.Approvals.PendingAtDean</div>
+                        </div>
+                    </div>
+                    
+                    <h6 class="fw-bold small text-muted text-uppercase mt-4">@L.T("Pending Items")</h6>
+                    @if (!Model.Approvals.PendingItems.Any())
+                    {
+                        <div class="text-muted small">@L.T("No pending items.")</div>
+                    }
+                    else
+                    {
+                        <div class="timeline mt-3">
+                            @foreach (var act in Model.Approvals.PendingItems)
+                            {
+                                <div class="d-flex mb-3">
+                                    <div class="me-3">
+                                        <i class="bi bi-hourglass-split text-warning"></i>
+                                    </div>
+                                    <div>
+                                        <a href="@act.ActionUrl" class="fw-bold small mb-1 text-decoration-none">@act.TimetableName</a>
+                                        <div class="small text-muted mb-1">@L.T(act.CurrentStage)</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dynamic Drill-down Modal -->
+<div class="modal fade" id="drilldownModal" tabindex="-1" aria-labelledby="drilldownModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" id="drilldownModalContent">
+            <!-- Modal Content Loaded via AJAX -->
+            <div class="modal-body text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">@L.T("Loading...")</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var filterCollege = document.getElementById('filterCollege');
+            var filterDept = document.getElementById('filterDepartment');
+            var filterProg = document.getElementById('filterProgram');
+
+            function resetSelect(sel, placeholder) {
+                if (!sel) return;
+                sel.innerHTML = '';
+                var opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = placeholder;
+                sel.appendChild(opt);
+            }
+
+            if (filterCollege) {
+                filterCollege.addEventListener('change', function () {
+                    var colId = this.value;
+                    if (colId) {
+                        fetch('/Dashboard/GetDepartmentsByCollege?collegeId=' + encodeURIComponent(colId))
+                            .then(function (r) { return r.json(); })
+                            .then(function (data) {
+                                resetSelect(filterDept, '@L.T("All Departments")');
+                                (data || []).forEach(function (item) {
+                                    var opt = document.createElement('option');
+                                    opt.value = item.value;
+                                    opt.textContent = item.text;
+                                    filterDept.appendChild(opt);
+                                });
+                                resetSelect(filterProg, '@L.T("All Programs")');
+                            });
+                    } else {
+                        resetSelect(filterDept, '@L.T("All Departments")');
+                        resetSelect(filterProg, '@L.T("All Programs")');
+                    }
+                });
+            }
+
+            if (filterDept) {
+                filterDept.addEventListener('change', function () {
+                    var deptId = this.value;
+                    if (deptId) {
+                        fetch('/Dashboard/GetProgramsByDepartment?departmentId=' + encodeURIComponent(deptId))
+                            .then(function (r) { return r.json(); })
+                            .then(function (data) {
+                                resetSelect(filterProg, '@L.T("All Programs")');
+                                (data || []).forEach(function (item) {
+                                    var opt = document.createElement('option');
+                                    opt.value = item.value;
+                                    opt.textContent = item.text;
+                                    filterProg.appendChild(opt);
+                                });
+                            });
+                    } else {
+                        resetSelect(filterProg, '@L.T("All Programs")');
+                    }
+                });
+            }
+        });
+
+        var drilldownModalEl = document.getElementById('drilldownModal');
+        var drilldownModal = drilldownModalEl ? new bootstrap.Modal(drilldownModalEl) : null;
+
+        function showLoadingModal() {
+            var content = document.getElementById('drilldownModalContent');
+            if (content) {
+                content.innerHTML = `
+                    <div class="modal-body text-center py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">@L.T("Loading...")</span>
+                        </div>
+                    </div>
+                `;
+            }
+            if (drilldownModal) drilldownModal.show();
+        }
+
+        window.openDataHealthModal = function (issueType) {
+            showLoadingModal();
+            var params = new URLSearchParams(window.location.search);
+            params.set('issueType', issueType);
+            var content = document.getElementById('drilldownModalContent');
+
+            fetch('/Dashboard/GetDataHealthDetails?' + params.toString())
+                .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                .then(function (html) { if (content) content.innerHTML = html; })
+                .catch(function () { if (content) content.innerHTML = '<div class="modal-body text-danger">@L.T("Error loading data.")</div>'; });
+        };
+
+        window.openKpiModal = function (kpiType) {
+            showLoadingModal();
+            var params = new URLSearchParams(window.location.search);
+            var content = document.getElementById('drilldownModalContent');
+
+            var url = '';
+            if (kpiType === 'Generated') url = '/Dashboard/GetGeneratedTimetablesDetails?';
+            else if (kpiType === 'Unscheduled') url = '/Dashboard/GetUnscheduledSessionsDetails?';
+
+            if (url) {
+                fetch(url + params.toString())
+                    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                    .then(function (html) { if (content) content.innerHTML = html; })
+                    .catch(function () { if (content) content.innerHTML = '<div class="modal-body text-danger">@L.T("Error loading data.")</div>'; });
+            }
+        };
+    </script>
+}

@@ -1,0 +1,436 @@
+@model List<User>
+@using UniversityTimetablingSystem.Domain.Enums
+@{
+    ViewData["Title"] = L.T("Users & Roles");
+    var instructors = (IEnumerable<dynamic>?)ViewBag.Instructors ?? Enumerable.Empty<dynamic>();
+    var departments = (IEnumerable<dynamic>?)ViewBag.Departments ?? Enumerable.Empty<dynamic>();
+    string RoleBadge(UserRole r) => r switch
+    {
+        UserRole.SystemAdministrator => "badge-current",
+        UserRole.DeanOfFaculty => "badge-upcoming",
+        UserRole.HeadOfDepartment => "badge-upcoming",
+        UserRole.AcademicCoordinator => "badge-ready",
+        UserRole.QualityOfficer => "badge-info",
+        UserRole.Instructor => "badge-secondary",
+        _ => "badge-inactive"
+    };
+
+    var colleges = (IEnumerable<dynamic>?)ViewBag.Colleges ?? Enumerable.Empty<dynamic>();
+    var programs = (IEnumerable<dynamic>?)ViewBag.Programs ?? Enumerable.Empty<dynamic>();
+    var permissionsList = (IEnumerable<UniversityTimetablingSystem.Domain.Entities.Permission>?)ViewBag.PermissionsList ?? Enumerable.Empty<UniversityTimetablingSystem.Domain.Entities.Permission>();
+    var permsByCategory = permissionsList.GroupBy(p => p.Category).ToList();
+
+    var q = (string?)ViewBag.Q;
+    var selRole = (string?)ViewBag.SelectedRole;
+    var selActive = (string?)ViewBag.SelectedActive;
+
+    var rows = Model.AsEnumerable();
+    if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(u => (u.Username + " " + u.FullName + " " + u.Email).Contains(q, StringComparison.OrdinalIgnoreCase));
+    if (!string.IsNullOrWhiteSpace(selRole)) {
+        if (Enum.TryParse<UserRole>(selRole, out var parsedRole)) {
+            rows = rows.Where(u => u.Role == parsedRole);
+        }
+    }
+    if (selActive == "true") rows = rows.Where(u => u.IsActive);
+    if (selActive == "false") rows = rows.Where(u => !u.IsActive);
+    var visible = rows.ToList();
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-people-fill text-info"></i> @L.T("Users & Roles")</h1>
+        <div class="page-subtitle">@L.T("Manage user accounts and access permissions.")</div>
+    </div>
+    <button type="button" class="btn btn-accent btn-add-entity" data-form="userForm" data-bs-toggle="modal" data-bs-target="#userModal">
+        <i class="bi bi-plus-lg"></i> @L.T("Add User")
+    </button>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Name, username, email...")" /></div></div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Role")</label>
+        <select class="form-select form-select-sm" name="role">
+          <option value="">@L.T("All Roles")</option>
+          @foreach (var r in new[] { "SystemAdministrator", "DeanOfFaculty", "HeadOfDepartment", "AcademicCoordinator", "QualityOfficer" }) {
+            <option value="@r" selected="@(selRole == r)">@L.T(r)</option>
+          }
+        </select></div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All Status")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table modern-table mb-0">
+            <thead><tr><th>@L.T("Username")</th><th>@L.T("Full Name")</th><th>@L.T("Email")</th><th>@L.T("Role")</th><th>@L.T("Active")</th><th class="text-end">@L.T("Actions")</th></tr></thead>
+            <tbody>
+            @if (!visible.Any())
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4"><div class="empty-state"><div class="empty-icon"><i class="bi bi-people-fill"></i></div><div class="empty-title">@L.T("No users match your filters")</div></div></td></tr>
+            }
+            @foreach (var u in visible)
+            {
+                <tr class="row-main" data-role="@u.Role" data-active="@u.IsActive.ToString().ToLower()" data-search="@($"{u.Username} {u.FullName} {u.Email}")">
+                    <td><span class="code-badge">@u.Username</span></td>
+                    <td>
+                        <div class="fw-medium">@u.FullName</div>
+                        <div class="small text-muted mt-1">
+                            @if (u.Role == UserRole.SystemAdministrator) { <span><i class="bi bi-globe me-1"></i>Scope: System-wide</span> }
+                            else if (u.Role == UserRole.DeanOfFaculty) { <span><i class="bi bi-building me-1"></i>Scope: @(u.College?.NameEn ?? "None")</span> }
+                            else if (u.Role == UserRole.HeadOfDepartment || u.Role == UserRole.QualityOfficer || u.Role == UserRole.AcademicCoordinator) { <span><i class="bi bi-diagram-3 me-1"></i>Scope: @(u.College?.NameEn ?? "None") / @(u.Department?.NameEn ?? "None")</span> }
+                        </div>
+                    </td>
+                    <td><span class="text-muted small">@u.Email</span></td>
+                    <td><span class="badge-status @RoleBadge(u.Role)">@L.T(u.Role.ToString())</span></td>
+                    <td>@(u.IsActive ? Html.Raw($"<span class='badge-status badge-ready'>{@L.T("Active")}</span>") : Html.Raw($"<span class='badge-status badge-inactive'>{@L.T("Inactive")}</span>"))</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-form="userForm" data-modal="#userModal" data-get-url="/Users/Get/@u.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-sm btn-soft btn-reset-pwd" data-id="@u.Id" data-username="@u.Username" data-bs-toggle="tooltip" title="@L.T("Reset Password")"><i class="bi bi-key"></i></button>
+                        <form asp-action="ToggleActive" asp-route-id="@u.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(u.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+                        <form asp-action="Delete" asp-route-id="@u.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete user") @u.Username?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ============== User Modal ============== -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form asp-action="Save" method="post" id="userForm" class="entity-form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id" id="user-id" />
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title"><i class="bi bi-person-circle"></i> <span class="lbl-add">@L.T("Add User")</span><span class="lbl-edit d-none">@L.T("Edit User")</span></h5>
+            <div class="text-muted small">@L.T("Define user account, role and permissions.")</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-section-head"><i class="bi bi-info-circle"></i><div><div class="fw-semibold">@L.T("Account")</div></div></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-4"><label class="form-label">@L.T("Username") <span class="text-danger">*</span></label>
+              <input class="form-control" name="Username" maxlength="100" required />
+              <div class="invalid-feedback">@L.T("Username is required.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Full Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="FullName" maxlength="150" required />
+              <div class="invalid-feedback">@L.T("Full name is required.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Email")</label>
+              <input class="form-control" name="Email" type="email" maxlength="150" /></div>
+            <div class="col-md-6 add-only"><label class="form-label">@L.T("Password") <span class="text-danger">*</span></label>
+              <input class="form-control" name="Password" type="password" minlength="6" />
+              <div class="form-text">@L.T("Required for new users (min 6 chars).")</div></div>
+            <div class="col-md-6 edit-only d-none">
+              <div class="alert alert-info py-2 px-3 small mb-0"><i class="bi bi-info-circle"></i> @L.T("Use the Reset Password button to change a user's password.")</div>
+            </div>
+          </div>
+
+          <div class="form-section-head"><i class="bi bi-shield-lock"></i><div><div class="fw-semibold">@L.T("Role & Permissions")</div></div></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label">@L.T("Role") <span class="text-danger">*</span></label>
+              <select class="form-select" name="Role" required>
+                <option value="@((int)UserRole.SystemAdministrator)">@L.T("System Administrator")</option>
+                <option value="@((int)UserRole.DeanOfFaculty)">@L.T("Dean of the Faculty")</option>
+                <option value="@((int)UserRole.HeadOfDepartment)">@L.T("Head of Department")</option>
+                <option value="@((int)UserRole.AcademicCoordinator)">@L.T("Academic Coordinator")</option>
+                <option value="@((int)UserRole.QualityOfficer)">@L.T("Quality Officer")</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <div class="form-check form-switch mt-4">
+                <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                <input type="hidden" name="IsActive" value="false" />
+                <label class="form-check-label">@L.T("Active")</label>
+              </div>
+            </div>
+
+            <div class="col-12 d-none" id="ScopeMessage">
+              <div class="alert alert-info py-2 px-3 small mb-0"><i class="bi bi-info-circle"></i> @L.T("System-wide access.")</div>
+            </div>
+            <div class="col-md-6"><label class="form-label">@L.T("Related to College")</label>
+              <select class="form-select" name="CollegeId" id="CollegeId">
+                <option value="">-- @L.T("None") --</option>
+                @foreach (var c in colleges){<option value="@c.Id">@c.NameEn (@c.Code)</option>}
+              </select>
+            </div>
+            <div class="col-md-6"><label class="form-label">@L.T("Related to Department")</label>
+              <select class="form-select" name="DepartmentId" id="DepartmentId">
+                <option value="">-- @L.T("None") --</option>
+                @foreach (var d in departments){<option value="@d.Id" data-college-id="@d.CollegeId">@d.NameEn (@d.Code)</option>}
+              </select>
+            </div>
+          </div>
+
+          <div id="permissions-container" class="d-none">
+            <div class="form-section-head mt-4">
+                <i class="bi bi-shield-check text-success"></i>
+                <div>
+                    <div class="fw-semibold">@L.T("Specific Permissions")</div>
+                    <div class="text-muted small">@L.T("Changing permissions here affects this user only.")</div>
+                </div>
+                <div class="ms-auto">
+                    <button type="button" class="btn btn-sm btn-soft" id="btn-select-all">@L.T("Select All")</button>
+                    <button type="button" class="btn btn-sm btn-soft" id="btn-clear-all">@L.T("Clear All")</button>
+                    <button type="button" class="btn btn-sm btn-soft text-primary" id="btn-reset-defaults">@L.T("Reset Defaults")</button>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                @foreach(var group in permsByCategory)
+                {
+                    <div class="col-md-6">
+                        <div class="card h-100 shadow-sm border-0">
+                            <div class="card-header bg-light py-2">
+                                <h6 class="mb-0 fw-bold">@group.Key</h6>
+                            </div>
+                            <div class="card-body py-2">
+                                @foreach(var p in group)
+                                {
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input perm-cb" type="checkbox" name="Permissions[@p.Code]" value="true" id="perm_@p.Code">
+                                        <input type="hidden" name="Permissions[@p.Code]" value="false" />
+                                        <label class="form-check-label small" for="perm_@p.Code">@p.Name</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="submit" class="btn btn-accent btn-save">
+            <span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save User")</span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Reset Password Modal ============== -->
+<div class="modal fade" id="resetPwdModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form asp-action="ResetPassword" method="post" id="resetPwdForm" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id" id="rp-id" />
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title"><i class="bi bi-key"></i> @L.T("Reset Password")</h5>
+            <div class="text-muted small">@L.T("Reset the password for") <strong id="rp-username"></strong>.</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-12"><label class="form-label">@L.T("New Password") <span class="text-danger">*</span></label>
+              <input class="form-control" type="password" name="NewPassword" id="rp-pwd" minlength="6" required />
+              <div class="invalid-feedback">@L.T("Password must be at least 6 characters.")</div></div>
+            <div class="col-md-12"><label class="form-label">@L.T("Confirm Password") <span class="text-danger">*</span></label>
+              <input class="form-control" type="password" name="ConfirmPassword" id="rp-confirm" minlength="6" required />
+              <div class="invalid-feedback" id="rp-mismatch">@L.T("Passwords do not match.")</div></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="submit" class="btn btn-accent"><i class="bi bi-check2"></i> @L.T("Reset Password")</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+<script>
+// Toggle add-only / edit-only fields based on Id
+const userForm = document.getElementById('userForm');
+function syncMode(){
+  const isEdit = !!(userForm.querySelector('[name="Id"]').value);
+  userForm.querySelectorAll('.add-only').forEach(el => el.classList.toggle('d-none', isEdit));
+  userForm.querySelectorAll('.edit-only').forEach(el => el.classList.toggle('d-none', !isEdit));
+  const pwd = userForm.querySelector('input[name="Password"]');
+  if (pwd) { pwd.required = !isEdit; if (isEdit) pwd.value = ''; }
+}
+document.getElementById('userModal').addEventListener('shown.bs.modal', syncMode);
+
+// Reset password modal
+document.querySelectorAll('.btn-reset-pwd').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('rp-id').value = btn.dataset.id;
+    document.getElementById('rp-username').textContent = btn.dataset.username;
+    document.getElementById('rp-pwd').value = '';
+    document.getElementById('rp-confirm').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('resetPwdModal')).show();
+  });
+});
+document.getElementById('resetPwdForm').addEventListener('submit', e => {
+  const pwd = document.getElementById('rp-pwd').value;
+  const cf  = document.getElementById('rp-confirm').value;
+  if (pwd.length < 6) { e.preventDefault(); alert('Password must be at least 6 characters.'); return; }
+  if (pwd !== cf) { e.preventDefault(); alert('Passwords do not match.'); return; }
+});
+
+// Cascading Dropdowns for College -> Department
+const collegeSelect = document.getElementById('CollegeId');
+const departmentSelect = document.getElementById('DepartmentId');
+
+function updateDepartments() {
+  const selectedCollege = collegeSelect.value;
+  let hasValidSelection = false;
+  
+  Array.from(departmentSelect.options).forEach(opt => {
+    if (opt.value === "") return;
+    const match = !selectedCollege || opt.getAttribute('data-college-id') === selectedCollege;
+    opt.hidden = !match;
+    if (match && departmentSelect.value === opt.value) hasValidSelection = true;
+  });
+  
+  if (!hasValidSelection && departmentSelect.value !== "") {
+    departmentSelect.value = "";
+  }
+}
+
+collegeSelect.addEventListener('change', updateDepartments);
+
+// Initialize on modal show to handle defaults
+document.getElementById('userModal').addEventListener('show.bs.modal', function() {
+    updateDepartments();
+});
+
+// Permissions Logic
+const roleSelect = document.querySelector('select[name="Role"]');
+const permsContainer = document.getElementById('permissions-container');
+const permCheckboxes = document.querySelectorAll('.perm-cb');
+
+let currentRoleDefaults = {};
+let isEditingUser = false;
+let userPermsData = {};
+
+function applyPermissionsToUI(perms) {
+    permCheckboxes.forEach(cb => {
+        const code = cb.id.replace('perm_', '');
+        cb.checked = perms[code] === true;
+    });
+}
+
+async function loadRoleDefaults(roleEnumVal) {
+    try {
+        const res = await fetch(`/Users/GetRoleDefaultPermissions?role=${roleEnumVal}`);
+        if(res.ok) {
+            currentRoleDefaults = await res.json();
+            if(!isEditingUser) {
+                applyPermissionsToUI(currentRoleDefaults);
+            } else {
+                applyPermissionsToUI(userPermsData);
+            }
+        }
+    } catch(e) {
+        console.error("Failed to load permissions", e);
+    }
+}
+
+function handleRoleChange() {
+    const val = parseInt(roleSelect.value);
+    permsContainer.classList.remove('d-none');
+    loadRoleDefaults(val);
+
+    const colDiv = document.getElementById('CollegeId').parentElement;
+    const deptDiv = document.getElementById('DepartmentId').parentElement;
+    const scopeMsg = document.getElementById('ScopeMessage');
+    
+    colDiv.classList.add('d-none');
+    deptDiv.classList.add('d-none');
+    scopeMsg.classList.add('d-none');
+
+    if (val === 5) { // DeanOfFaculty
+        colDiv.classList.remove('d-none');
+        document.getElementById('DepartmentId').value = "";
+    } else if (val === 3 || val === 4 || val === 1) { // HeadOfDepartment, QualityOfficer, AcademicCoordinator
+        colDiv.classList.remove('d-none');
+        deptDiv.classList.remove('d-none');
+    } else if (val === 0) { // SystemAdmin
+        scopeMsg.classList.remove('d-none');
+        document.getElementById('CollegeId').value = "";
+        document.getElementById('DepartmentId').value = "";
+    } else { // Instructor
+        document.getElementById('CollegeId').value = "";
+        document.getElementById('DepartmentId').value = "";
+    }
+}
+
+roleSelect.addEventListener('change', () => {
+    isEditingUser = false; // user changed role manually
+    handleRoleChange();
+});
+
+document.getElementById('btn-select-all').addEventListener('click', () => {
+    permCheckboxes.forEach(cb => cb.checked = true);
+});
+
+document.getElementById('btn-clear-all').addEventListener('click', () => {
+    permCheckboxes.forEach(cb => cb.checked = false);
+});
+
+document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+    applyPermissionsToUI(currentRoleDefaults);
+});
+
+// Override entity-modal's population to handle permissions
+document.querySelectorAll('.btn-edit-entity').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+        // Since entity-modal.js populates the form asynchronously, we need a small delay or fetch here
+        // We will fetch here to be sure, or rely on entity-modal.js custom event if it exists.
+        // Let's just fetch directly to populate perms.
+        const id = btn.dataset.getUrl.split('/').pop();
+        try {
+            const res = await fetch(`/Users/Get/${id}`);
+            if(res.ok) {
+                const data = await res.json();
+                userPermsData = data.permissions || {};
+                isEditingUser = true;
+                
+                // Manually trigger role change to show UI if needed
+                roleSelect.value = data.role;
+                handleRoleChange();
+            }
+        } catch(err) { console.error(err); }
+    });
+});
+document.querySelectorAll('.btn-add-entity').forEach(btn => {
+    btn.addEventListener('click', () => {
+        isEditingUser = false;
+        userPermsData = {};
+        setTimeout(() => handleRoleChange(), 100); // let entity-modal clear form first
+    });
+});
+
+</script>
+}
+
+
+
+

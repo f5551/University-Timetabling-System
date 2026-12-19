@@ -1,0 +1,54 @@
+﻿@{
+    Layout = null;
+    var lang = L.Lang();
+    var dir = L.Dir();
+    var isRtl = L.IsRtl();
+    ViewData["Title"] = lang == "ar" ? "لا تملك صلاحية الوصول" : "Access Denied";
+}
+<!doctype html>
+<html lang="@lang" dir="@dir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@400;500;600;700&display=swap" />
+    <style>
+        :root { --primary-navy: #0f172a; --primary-blue: #2563eb; --bg-light: #f8fafc; --text-dark: #1e293b; --text-muted: #64748b; }
+        body { font-family: 'Inter', 'Cairo', sans-serif; background-color: var(--bg-light); color: var(--text-dark); margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; direction: @dir; }
+        .ad-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 3rem; max-width: 480px; width: 90%; text-align: center; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); animation: fadeInUp 0.5s ease-out; }
+        .ad-icon { font-size: 64px; color: #dc2626; margin-bottom: 1.5rem; display: inline-block; animation: pulse 2s infinite; }
+        .ad-title { font-size: 28px; font-weight: 700; color: var(--primary-navy); margin-bottom: 12px; }
+        .ad-desc { font-size: 15px; color: var(--text-muted); line-height: 1.6; margin-bottom: 2rem; }
+        .ad-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+        .btn-ad-primary { background: var(--primary-navy); color: #fff; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none; transition: all 0.2s; cursor: pointer; }
+        .btn-ad-primary:hover { background: var(--primary-blue); color: #fff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(37,99,235,0.2); }
+        .btn-ad-secondary { background: #fff; color: var(--text-muted); border: 1px solid #cbd5e1; padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none; transition: all 0.2s; cursor: pointer; }
+        .btn-ad-secondary:hover { background: #f1f5f9; color: var(--primary-navy); border-color: #94a3b8; }
+        @@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @@keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        @@media (prefers-reduced-motion: reduce) { .ad-card, .ad-icon { animation: none; } }
+        body[dir="rtl"] .me-1 { margin-inline-end: 0 !important; margin-inline-start: .25rem !important; }
+    </style>
+</head>
+<body>
+    <div class="ad-card">
+        <div class="ad-icon"><i class="bi bi-shield-lock-fill"></i></div>
+        <h1 class="ad-title">@(lang == "ar" ? "لا تملك صلاحية الوصول" : "Access Denied")</h1>
+        <p class="ad-desc">
+            @(lang == "ar" ? "لا تملك صلاحية الوصول إلى هذه الصفحة. إذا كنت تعتقد أن هذا خطأ، يرجى التواصل مع مسؤول النظام." : "You do not have permission to access this area. Please contact the system administrator if you believe this is a mistake.")
+        </p>
+        <div class="ad-actions">
+            <button type="button" onclick="window.history.length > 1 ? window.history.back() : window.location.href='/'" class="btn-ad-primary">
+                <i class="bi bi-arrow-left me-1"></i> @(lang == "ar" ? "العودة للسابق" : "Go Back")
+            </button>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                <button type="submit" class="btn-ad-secondary">
+                    <i class="bi bi-box-arrow-right me-1"></i> @(lang == "ar" ? "تسجيل الخروج" : "Sign out")
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

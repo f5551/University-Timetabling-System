@@ -1,0 +1,17 @@
+@model Group
+@{ ViewData["Title"] = L.T("Edit Group"); }
+<div class="page-header"><h1 class="page-title">@L.T("Edit Student Group")</h1></div>
+<div class="card"><div class="card-body"><form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+<div class="row g-3">
+<div class="col-md-4"><label class="form-label">@L.T("Code")</label><input asp-for="Code" class="form-control" /></div>
+<div class="col-md-8"><label class="form-label">@L.T("Name")</label><input asp-for="Name" class="form-control" /></div>
+<div class="col-md-4"><label class="form-label">@L.T("Program")</label><select asp-for="ProgramId" asp-items="ViewBag.Programs" class="form-select"><option value="">-- none --</option></select></div>
+<div class="col-md-4"><label class="form-label">@L.T("Semester")</label><select asp-for="SemesterId" asp-items="ViewBag.Semesters" class="form-select"><option value="">-- none --</option></select></div>
+<div class="col-md-2"><label class="form-label">@L.T("Year")</label><input asp-for="Year" type="number" class="form-control" /></div>
+<div class="col-md-2"><label class="form-label">@L.T("Section")</label><input asp-for="Section" type="number" class="form-control" /></div>
+<div class="col-md-3"><label class="form-label">@L.T("Students")</label><input asp-for="StudentsCount" type="number" class="form-control" /></div>
+<div class="col-md-3"><div class="form-check mt-4"><input class="form-check-input" asp-for="IsActive" /><label class="form-check-label">@L.T("Active")</label></div></div>
+</div>
+<div class="mt-4"><button class="btn btn-accent">@L.T("Update")</button> <a asp-action="Index" class="btn btn-outline-secondary">@L.T("Cancel")</a></div>
+</form></div></div>

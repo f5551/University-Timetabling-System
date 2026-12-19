@@ -1,0 +1,19 @@
+@model EntityReportRow
+<div class="row g-3">
+    <div class="col-12">
+        <h5 class="mb-1">@Model.NameEn <small class="text-muted">/ @Model.NameAr</small></h5>
+        <div class="text-muted small">@L.T("Code"): <strong>@Model.Code</strong> · @Model.SubParentEn → @Model.ParentEn · @L.T("Duration"): @Model.Extras.GetValueOrDefault("Years") @L.T("years")</div>
+    </div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Courses")</div><div class="kpi-value">@Model.CoursesCount</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Student Groups")</div><div class="kpi-value">@Model.GroupsCount</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Required")</div><div class="kpi-value">@Model.RequiredSessions</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">@L.T("Scheduled")</div><div class="kpi-value text-success">@Model.ScheduledSessions</div></div></div>
+    <div class="col-md-12"><div class="card"><div class="card-body">
+        <div class="kpi-label">@L.T("Completion")</div>
+        <div class="progress progress-medium mt-2"><div class="progress-bar bg-success" style="width:@Model.CompletionPct%">@Model.CompletionPct%</div></div>
+    </div></div></div>
+    <div class="col-12"><div class="card"><div class="card-header">@L.T("Issues")</div><div class="card-body">
+        @if (!Model.Issues.Any()) { <div class="text-success"><i class="bi bi-check-circle"></i> @L.T("No issues detected.")</div> }
+        else { <ul class="mb-0">@foreach (var i in Model.Issues) { <li>@L.T(i)</li> }</ul> }
+    </div></div></div>
+</div>

@@ -1,0 +1,7 @@
+@{ ViewData["Title"] = L.T("Error"); }
+<div class="page-header"><h1 class="page-title text-danger">@L.T("An error occurred")</h1></div>
+<div class="card"><div class="card-body">
+<p>@L.T("An unexpected error occurred while processing your request.")</p>
+<p class="text-muted small">@L.T("If this is a database error, ensure SQL Server is running and the connection string in `appsettings.json` is correct, then run `Update-Database` from Package Manager Console.")</p>
+<a asp-controller="Dashboard" asp-action="Index" class="btn btn-accent">@L.T("Back to Dashboard")</a>
+</div></div>

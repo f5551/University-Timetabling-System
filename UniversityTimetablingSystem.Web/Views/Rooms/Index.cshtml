@@ -1,0 +1,854 @@
+﻿@model RoomReportSummary
+@using UniversityTimetablingSystem.Domain.Enums
+@{
+  ViewData["Title"] = L.T("Rooms");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+  var buildings = (IEnumerable<dynamic>?)ViewBag.Buildings ?? Enumerable.Empty<dynamic>();
+  string TypeLabel(string t) => t switch {
+    "LectureHall" => L.T("Lecture Hall"),
+    "TutorialRoom" => L.T("Tutorial Room"),
+    "ComputerLab" => L.T("Computer Lab"),
+    "Lab" => L.T("Lab"),
+    "Studio" => L.T("Studio"),
+    "OutOfService" => L.T("Out of Service"),
+    _ => L.T(t)
+  };
+  string TypeBadgeCls(string t) => t switch {
+    "LectureHall" => "bg-primary-subtle text-primary border border-primary-subtle",
+    "TutorialRoom" => "bg-success-subtle text-success border border-success-subtle",
+    "ComputerLab" => "bg-info-subtle text-info border border-info-subtle",
+    "Lab" => "bg-warning-subtle text-warning border border-warning-subtle",
+    "Studio" => "bg-dark text-white border border-dark", // Distinct contrast for Studio
+    "OutOfService" => "bg-danger-subtle text-danger border border-danger-subtle",
+    _ => "bg-secondary-subtle text-secondary border border-secondary-subtle"
+  };
+  string StatusCls(string s) => s switch {
+    "Ready" => "badge-ready",
+    "Has Conflicts" => "badge-conflicts",
+    "Draft/Generated Overlap" => "badge-warning",
+    "High Load" => "badge-overused",
+    "Overused" => "badge-overused",
+    "Unused" => "badge-unused",
+    "LowOccupancy" => "badge-low",
+    "MissingData" => "badge-missing",
+    _ => "badge-inactive"
+  };
+  string StatusLabel(string s) => s switch {
+    "Has Conflicts" => L.T("Has Conflicts"),
+    "Draft/Generated Overlap" => L.T("Draft/Generated Overlap"),
+    "MissingData" => L.T("Missing Data"),
+    "LowOccupancy" => L.T("Low Occupancy"),
+    "Ready" => L.T("Ready"),
+    "Overused" => ViewBag.UtilizationScope == "SelectedTimetable" || ViewBag.UtilizationScope == "PublishedOnly" ? L.T("Overused") : L.T("High Load"),
+    "High Load" => L.T("High Load"),
+    "Unused" => L.T("Unused"),
+    _ => L.T(s)
+  };
+  var typesAvail = Model.Rooms.Select(r => r.Type).Distinct().OrderBy(x => x).ToList();
+  var statusesAvail = Model.Rooms.Select(r => r.Status).Distinct().OrderBy(x => x).ToList();
+
+  var q = (string?)ViewBag.Q;
+  var selActive = (string?)ViewBag.SelectedActive;
+  var selBuildingId = (int?)ViewBag.SelectedBuildingId;
+  var selFloor = (int?)ViewBag.SelectedFloor;
+  var selType = (string?)ViewBag.SelectedType;
+  var selUtilState = (string?)ViewBag.SelectedUtilState;
+
+  var rows = Model.Rooms.AsEnumerable();
+  if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.Code + " " + r.Name).Contains(q, StringComparison.OrdinalIgnoreCase));
+  if (!string.IsNullOrWhiteSpace(selActive)) {
+    bool isAct = selActive == "true";
+    rows = rows.Where(r => r.IsActive == isAct);
+  }
+  if (selBuildingId.HasValue && selBuildingId.Value > 0) rows = rows.Where(r => r.BuildingId == selBuildingId.Value);
+  if (selFloor.HasValue) rows = rows.Where(r => r.Floor == selFloor.Value);
+  if (!string.IsNullOrWhiteSpace(selType)) rows = rows.Where(r => string.Equals(r.Type, selType.Trim(), StringComparison.OrdinalIgnoreCase));
+  if (!string.IsNullOrWhiteSpace(selUtilState)) rows = rows.Where(r => string.Equals(r.Status, selUtilState.Trim(), StringComparison.OrdinalIgnoreCase));
+  
+  var visibleRooms = rows.ToList();
+
+  // Building groups: by BuildingId (or 0 for "Unassigned")
+  var byBuilding = visibleRooms.GroupBy(r => new { r.BuildingId, r.Building })
+    .Select(g => new { Key = g.Key, Rooms = g.OrderBy(r => r.Floor).ThenBy(r => r.Code).ToList() })
+    .OrderBy(g => g.Key.Building ?? "ZZZ").ToList();
+
+  var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+  var canUnlink = await PermissionService.HasPermissionAsync(currentUserId, "Rooms.Unlink");
+}
+
+<div class="page-header">
+  <div><h1 class="page-title"><i class="bi bi-door-open text-warning"></i> @L.T("Rooms")</h1>
+    <div class="page-subtitle">@L.T("Manage rooms across buildings & floors")</div></div>
+    <div class="d-flex gap-2 align-items-center">
+      <div class="btn-group view-toggle" role="group" aria-label="View mode">
+        <input type="radio" class="btn-check" name="viewMode" id="vmTable" value="table" checked>
+        <label class="btn btn-outline-secondary btn-sm" for="vmTable"><i class="bi bi-table"></i> @L.T("Table")</label>
+        <input type="radio" class="btn-check" name="viewMode" id="vmBuilding" value="building">
+        <label class="btn btn-outline-secondary btn-sm" for="vmBuilding"><i class="bi bi-buildings"></i> @L.T("Buildings")</label>
+        <a href="@Url.Action("Availability")" class="btn btn-outline-secondary btn-sm"><i class="bi bi-calendar-range"></i> @L.T("Availability")</a>
+      </div>
+      @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-bs-toggle="modal" data-bs-target="#roomModal" data-form="roomForm">
+      <i class="bi bi-plus-lg"></i> @L.T("Add Room")
+    </button> }
+  </div>
+</div>
+
+<div class="readiness-grid mb-3">
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-door-open"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Total Rooms")</div><div class="kpi-value">@Model.TotalRooms</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-success"><i class="bi bi-check2-circle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Ready")</div><div class="kpi-value">@Model.ReadyRooms</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-pause-circle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Inactive")</div><div class="kpi-value">@Model.InactiveRooms</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-warning"><i class="bi bi-exclamation-circle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Missing Data")</div><div class="kpi-value">@Model.MissingDataRooms</div></div></div>
+  @if (ViewBag.UtilizationScope == "All" || ViewBag.UtilizationScope == "ResourceHolding")
+  {
+      <div class="kpi-card"><div class="kpi-icon kpi-icon-warning"><i class="bi bi-exclamation-triangle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Draft/Generated Overlaps")</div><div class="kpi-value">@Model.DraftGeneratedOverlapRooms</div></div></div>
+  }
+  else
+  {
+      <div class="kpi-card"><div class="kpi-icon kpi-icon-danger"><i class="bi bi-exclamation-triangle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Has Conflicts")</div><div class="kpi-value">@Model.HasConflictsRooms</div></div></div>
+  }
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-info"><i class="bi bi-graph-up"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Utilization")</div><div class="kpi-value">@Model.UtilizationRate%</div></div></div>
+</div>
+
+<style>
+  .rooms-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+  .rooms-filter-item {
+    flex-grow: 1;
+    min-width: 110px;
+  }
+  .rooms-filter-search {
+    flex-grow: 2;
+    min-width: 180px;
+    max-width: 250px;
+  }
+  .rooms-filter-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+  @@media (min-width: 1200px) {
+    .rooms-filter-semester { max-width: 150px; }
+    .rooms-filter-building { max-width: 170px; }
+    .rooms-filter-floor { max-width: 110px; }
+    .rooms-filter-type { max-width: 130px; }
+    .rooms-filter-status { max-width: 110px; }
+    .rooms-filter-util { max-width: 150px; }
+  }
+</style>
+
+<!-- Context Clarification -->
+@if (ViewBag.IsAllSemesters == true)
+{
+    <div class="rooms-scope-notice alert alert-warning py-3 mb-3 border-0 border-start border-4 border-warning d-flex align-items-start gap-3 shadow-sm rounded">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-4 mt-1"></i>
+        <div>
+            <h6 class="mb-1 fw-bold text-dark">@L.T("Showing room utilization for:") <span class="badge bg-warning text-dark ms-1">@L.T("All Semesters")</span></h6>
+            <span class="text-muted small">@L.T("Warning: utilization includes all timetables across all semesters. The aggregate load may easily exceed 100%.")</span>
+        </div>
+    </div>
+}
+else
+{
+    var scopeMsg = ViewBag.UtilizationScope switch {
+        "SelectedTimetable" => L.T("Utilization is calculated for the selected timetable only and should not exceed 100% unless there is a real room conflict."),
+        "ResourceHolding" => L.T("Calculated from Resource-Holding timetables (Generated, Under Review, Approved, Published). May exceed 100% ONLY if there are true conflicts."),
+        "PublishedOnly" => L.T("Calculated from Published timetables in the selected semester. May exceed 100% when multiple timetables are included."),
+        _ => L.T("This view includes draft, archived, and generated timetable versions. Overlaps here may be caused by non-final timetable copies and are not always official conflicts.")
+    };
+    var alertClass = ViewBag.UtilizationScope == "SelectedTimetable" ? "alert-success border-success" : "alert-info border-info";
+    var iconClass = ViewBag.UtilizationScope == "SelectedTimetable" ? "bi-check-circle-fill text-success" : "bi-info-circle-fill text-info";
+
+    <div class="rooms-scope-notice alert @alertClass py-3 mb-3 border-0 border-start border-4 d-flex align-items-start gap-3 shadow-sm rounded">
+        <i class="bi @iconClass fs-4 mt-1"></i>
+        <div>
+            <h6 class="mb-1 fw-bold text-dark">@L.T("Showing room utilization for:") <span class="badge bg-info text-dark ms-1">@ViewBag.SelectedSemesterName</span></h6>
+            <p class="mb-0 text-muted small">
+                @scopeMsg
+            </p>
+        </div>
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4 bg-white rounded-3">
+  <div class="card-body p-3 p-md-4">
+    <form method="get" class="rooms-filter-form d-flex flex-wrap align-items-end gap-3" id="roomsFilterForm">
+      <div class="rooms-filter-item flex-grow-1" style="min-width: 250px;">
+        <label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" name="q" value="@q" class="form-control border-start-0 ps-0 bg-light" placeholder="@L.T("Search by room code, name, building...")" />
+        </div>
+      </div>
+      <div class="rooms-filter-item rooms-filter-util-scope">
+        <label class="form-label small text-muted mb-1">@L.T("Utilization Scope")</label>
+        <select name="utilizationScope" id="utilizationScope" class="form-select form-select-sm" onchange="toggleTimetableDropdown()">
+          <option value="All" selected="@(ViewBag.UtilizationScope == "All")" title="@L.T("Includes all timetable statuses")">@L.T("All")</option>
+          <option value="ResourceHolding" selected="@(ViewBag.UtilizationScope == "ResourceHolding")">@L.T("Resource-Holding Timetables")</option>
+          <option value="GeneratedOnly" selected="@(ViewBag.UtilizationScope == "GeneratedOnly")">@L.T("Generated Timetables Only")</option>
+          <option value="PublishedOnly" selected="@(ViewBag.UtilizationScope == "PublishedOnly")">@L.T("Published Timetables Only")</option>
+          <option value="SelectedTimetable" selected="@(ViewBag.UtilizationScope == "SelectedTimetable")">@L.T("Selected Timetable")</option>
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-timetable" id="timetableDropdownContainer" style="display: @(ViewBag.UtilizationScope == "SelectedTimetable" ? "block" : "none");">
+        <label class="form-label small text-muted mb-1">@L.T("Timetable")</label>
+        <select name="selectedTimetableId" class="form-select form-select-sm">
+          <option value="">@L.T("Select a timetable")</option>
+          @if (ViewBag.TimetablesList != null)
+          {
+              foreach (var tt in (IEnumerable<dynamic>)ViewBag.TimetablesList)
+              {
+                  <option value="@tt.Id" selected="@(ViewBag.SelectedTimetableId == tt.Id)">@tt.Name</option>
+              }
+          }
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-semester">
+        <label class="form-label small text-muted mb-1">@L.T("Semester")</label>
+        <select name="semesterId" class="form-select form-select-sm">
+          <option value="-1" selected="@(ViewBag.IsAllSemesters == true)">@L.T("All Semesters")</option>
+          @if (ViewBag.Semesters != null)
+          {
+            foreach (var sem in (IEnumerable<dynamic>)ViewBag.Semesters)
+            {
+              <option value="@sem.Id" selected="@(ViewBag.SelectedSemesterId == sem.Id)">@(L.Lang() == "ar" ? sem.NameAr : sem.NameEn)</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-building">
+        <label class="form-label small text-muted mb-1">@L.T("Building")</label>
+        <select name="buildingId" class="form-select form-select-sm">
+          <option value="">@L.T("All Buildings")</option>
+          @foreach (var b in buildings) { <option value="@b.Id" selected="@(selBuildingId == (int)b.Id)">@(L.Lang() == "ar" && b.NameAr != null ? b.NameAr : b.NameEn)</option> }
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-floor">
+        <label class="form-label small text-muted mb-1">@L.T("Floor")</label>
+        <select name="floor" class="form-select form-select-sm">
+          <option value="">@L.T("All Floors")</option>
+          @foreach (var f in Model.Rooms.Select(r => r.Floor).Distinct().OrderBy(f => f)) {
+            <option value="@f" selected="@(selFloor == f)">@L.T("Floor") @f</option>
+          }
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-type">
+        <label class="form-label small text-muted mb-1">@L.T("Type")</label>
+        <select name="type" class="form-select form-select-sm">
+          <option value="">@L.T("All Types")</option>
+          @foreach (var t in typesAvail) { <option value="@t" selected="@(selType == t)">@TypeLabel(t)</option> }
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-status">
+        <label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select name="active" class="form-select form-select-sm">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(selActive == "true")">@L.T("Active")</option>
+          <option value="false" selected="@(selActive == "false")">@L.T("Inactive")</option>
+        </select>
+      </div>
+      <div class="rooms-filter-item rooms-filter-util">
+        <label class="form-label small text-muted mb-1">@L.T("Utilization State")</label>
+        <select name="utilState" class="form-select form-select-sm">
+          <option value="">@L.T("All")</option>
+          @foreach (var s in statusesAvail.Where(x => x != "Inactive")) { <option value="@s" selected="@(selUtilState == s)">@StatusLabel(s)</option> }
+        </select>
+      </div>
+      <div class="rooms-filter-actions">
+        <button class="btn btn-primary btn-sm" title="@L.T("Apply Filters")">
+            <i class="bi bi-funnel"></i> @L.T("Apply Filters")
+        </button>
+        <a class="btn btn-light border btn-sm text-secondary" asp-action="Index" title="@L.T("Reset")">
+            @L.T("Reset")
+        </a>
+      </div>
+    </form>
+    
+    <script>
+        function toggleTimetableDropdown() {
+            var scope = document.getElementById("utilizationScope").value;
+            document.getElementById("timetableDropdownContainer").style.display = scope === "SelectedTimetable" ? "block" : "none";
+        }
+    </script>
+
+    @{
+        var activeFilters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q)) activeFilters.Add($"{L.T("Search")}: {q}");
+        
+        string scopeLabel = ViewBag.UtilizationScope switch {
+            "PublishedOnly" => L.T("Published Timetables Only"),
+            "GeneratedOnly" => L.T("Generated Timetables Only"),
+            "SelectedTimetable" => L.T("Selected Timetable"),
+            "All" => L.T("All"),
+            _ => L.T("Resource-Holding Timetables")
+        };
+        activeFilters.Add($"{L.T("Utilization Scope")}: {scopeLabel}");
+        
+        if (ViewBag.UtilizationScope == "SelectedTimetable")
+        {
+            if (ViewBag.SelectedTimetableId != null && ViewBag.TimetablesList != null)
+            {
+                foreach (var tt in (IEnumerable<dynamic>)ViewBag.TimetablesList)
+                {
+                    if (tt.Id == ViewBag.SelectedTimetableId)
+                    {
+                        activeFilters.Add($"{L.T("Timetable")}: {tt.Name}");
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                activeFilters.Add($"{L.T("Timetable")}: <span class=\"text-danger\">{L.T("Please select a timetable.")}</span>");
+            }
+        }
+
+        if (ViewBag.SelectedSemesterId != null) {
+            if (ViewBag.IsAllSemesters == true) activeFilters.Add($"{L.T("Semester")}: {L.T("All Semesters")}");
+            else activeFilters.Add($"{L.T("Semester")}: {ViewBag.SelectedSemesterName}");
+        }
+        if (selBuildingId.HasValue && selBuildingId > 0) {
+            var bInfo = ((IEnumerable<dynamic>)buildings).FirstOrDefault(b => b.Id == selBuildingId);
+            if(bInfo != null) activeFilters.Add($"{L.T("Building")}: {(L.Lang() == "ar" && bInfo.NameAr != null ? bInfo.NameAr : bInfo.NameEn)}");
+        }
+        if (selFloor.HasValue) activeFilters.Add($"{L.T("Floor")}: {selFloor.Value}");
+        if (!string.IsNullOrWhiteSpace(selType)) activeFilters.Add($"{L.T("Type")}: {TypeLabel(selType)}");
+        if (!string.IsNullOrWhiteSpace(selActive)) activeFilters.Add($"{L.T("Status")}: {(selActive == "true" ? L.T("Active") : L.T("Inactive"))}");
+        if (!string.IsNullOrWhiteSpace(selUtilState)) activeFilters.Add($"{L.T("Utilization")}: {StatusLabel(selUtilState)}");
+    }
+    @if (activeFilters.Any())
+    {
+        <div class="mt-3 pt-3 border-top d-flex align-items-center flex-wrap gap-2 rooms-active-filters">
+            <span class="text-muted small fw-semibold me-1"><i class="bi bi-funnel-fill"></i> @L.T("Active Filters"):</span>
+            @foreach (var filter in activeFilters)
+            {
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">@filter</span>
+            }
+            <a href="@Url.Action("Index")" class="text-danger small text-decoration-none ms-auto"><i class="bi bi-x-circle"></i> @L.T("Clear All")</a>
+        </div>
+    }
+  </div>
+</div>
+
+@if (ViewBag.UtilizationScope == "All")
+{
+    <div class="alert alert-warning py-3 mb-3 border-0 border-start border-4 border-warning d-flex align-items-start gap-3 shadow-sm rounded">
+        <div class="flex-shrink-0">
+            <i class="bi bi-exclamation-triangle-fill fs-4 text-warning"></i>
+        </div>
+        <div>
+            <h6 class="alert-heading fw-bold mb-1">@L.T("Scope: All Timetables")</h6>
+            <p class="mb-0 small">@L.T("This view includes Draft and Archived timetables. Some overlaps shown as 'Draft/Generated Overlap' may not be official conflicts.")</p>
+        </div>
+    </div>
+}
+else if (ViewBag.UtilizationScope == "ResourceHolding")
+{
+    <div class="alert alert-info py-3 mb-3 border-0 border-start border-4 border-info d-flex align-items-start gap-3 shadow-sm rounded">
+        <div class="flex-shrink-0">
+            <i class="bi bi-info-circle-fill fs-4 text-info"></i>
+        </div>
+        <div>
+            <h6 class="alert-heading fw-bold mb-1">@L.T("Scope: Resource-Holding Timetables")</h6>
+            <p class="mb-0 small">@L.T("Showing conflicts from active timetables (Generated, Approved, Published). Draft and Archived are excluded.")</p>
+        </div>
+    </div>
+}
+
+<!-- Table View -->
+<div id="viewTable" class="view-pane">
+  <div class="card">
+    <div class="table-responsive"><table class="table modern-table mb-0 align-middle" id="roomsTable">
+      <thead><tr>
+        <th>@L.T("Code")</th><th>@L.T("Name")</th><th>@L.T("Building")</th><th class="text-center">@L.T("Floor")</th>
+        <th class="text-center">@L.T("Capacity")</th><th>@L.T("Type")</th>
+        <th class="text-center">@L.T("Sessions")</th>
+        <th>
+            @L.T("Utilization")
+            <i class="bi bi-info-circle ms-1 text-muted" data-bs-toggle="tooltip" title="@L.T("Calculated from all timetables in selected semester. Cumulative usage can exceed 100% because multiple timetable versions are included.")"></i>
+        </th>
+        <th>@L.T("Status")</th><th class="text-end">@L.T("Actions")</th>
+      </tr></thead>
+        <tbody>
+          @if (!visibleRooms.Any()) {
+            <tr>
+              <td colspan="10">
+                <div class="text-center py-5">
+                    <i class="bi bi-inboxes text-muted" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3 text-secondary">@L.T("No rooms match the selected filters")</h5>
+                    <p class="text-muted">@L.T("Try changing or clearing filters.")</p>
+                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary mt-2">@L.T("Clear Filters")</a>
+                </div>
+              </td>
+            </tr>
+          }
+          @foreach (var r in visibleRooms) {
+          <tr class="room-row row-main" data-id="@r.Id"
+              data-search="@($"{r.Code} {r.Name}".ToLower())"
+              data-building="@(r.BuildingId ?? 0)"
+              data-floor="@r.Floor"
+              data-type="@r.Type"
+              data-status="@r.Status">
+            <td><span class="code-badge"><i class="bi bi-hash"></i>@r.Code</span></td>
+            <td><div class="fw-semibold">@r.Name</div></td>
+            <td class="small">@(string.IsNullOrEmpty(r.Building) ? "---" : r.Building)</td>
+            <td class="text-center">@r.Floor</td>
+            <td class="text-center">@r.Capacity</td>
+            <td><span class="badge @TypeBadgeCls(r.Type)" style="font-weight: 500; padding: 0.35rem 0.65rem;">@TypeLabel(r.Type)</span></td>
+            <td class="text-center">@r.ScheduledSessions</td>
+            <td style="min-width:120px">
+              <div class="thin-progress"><div class="thin-progress-fill @(r.UtilizationPct > 85 ? "bg-danger" : r.UtilizationPct > 60 ? "bg-warning" : "bg-success")" style="width:@r.UtilizationPct%"></div></div>
+              <span class="small text-muted">@r.UtilizationPct%</span>
+            </td>
+            <td><span class="badge-status @StatusCls(r.Status)" @(r.Status == "Draft/Generated Overlap" ? $"data-bs-toggle=\"tooltip\" title=\"{L.T("This overlap is caused by draft or generated timetable versions. Archive old generated timetables to release rooms.")}\"" : "")>@StatusLabel(r.Status)</span> @if (!r.IsActive) { <span class="badge-status badge-muted ms-1">@L.T("Inactive")</span> }</td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@r.Id" data-url="/Rooms/DetailsPanel/@r.Id?scope=@ViewBag.UtilizationScope&semesterId=@ViewBag.SemesterId&selectedTimetableId=@ViewBag.SelectedTimetableId" data-bs-toggle="tooltip" title="@L.T("View details")"><i class="bi bi-eye"></i></button>
+            @if(canManage) {
+              <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-id="@r.Id" data-form="roomForm" data-modal="#roomModal" data-get-url="/Rooms/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+              <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" data-confirm="@L.T(r.IsActive ? "Deactivate" : "Activate") @r.Name?">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+              @if(canUnlink) {
+              <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Rooms/UnlinkInfo/@r.Id" data-confirm-url="/Rooms/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+              }              <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline" data-confirm="@L.T("Delete") @r.Name?">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+            }
+          </td>
+          </tr>
+          <tr class="row-detail d-none" data-id="@r.Id"><td colspan="10" class="p-0"><div class="detail-target"></div></td></tr>
+        }
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- Building View -->
+<div id="viewBuilding" class="view-pane d-none">
+  @if (!byBuilding.Any() || !visibleRooms.Any()) {
+    <div class="card">
+      <div class="card-body">
+        <div class="text-center py-5">
+            <i class="bi bi-buildings text-muted" style="font-size: 3rem;"></i>
+            <h5 class="mt-3 text-secondary">@L.T("No rooms match the selected filters")</h5>
+            <p class="text-muted">@L.T("Try changing or clearing filters.")</p>
+            <a href="@Url.Action("Index")" class="btn btn-outline-secondary mt-2">@L.T("Clear Filters")</a>
+        </div>
+      </div>
+    </div>
+  }
+  @foreach (var bg in byBuilding) {
+    var bName = string.IsNullOrEmpty(bg.Key.Building) ? L.T("Unassigned") : bg.Key.Building;
+    var bId = bg.Key.BuildingId ?? 0;
+    var floors = bg.Rooms.GroupBy(r => r.Floor).OrderBy(g => g.Key).ToList();
+    <div class="card mb-3 building-section" data-building="@bId">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div><i class="bi bi-buildings text-warning"></i> <strong>@bName</strong>
+          <span class="text-muted small ms-2">@bg.Rooms.Count @L.T("rooms") آ· @floors.Count @L.T("floors")</span></div>
+      </div>
+      <div class="card-body">
+        @foreach (var fl in floors) {
+          <div class="floor-block mb-3" data-floor="@fl.Key">
+            <div class="floor-head"><i class="bi bi-layers"></i> @L.T("Floor") @fl.Key <span class="text-muted small">آ· @fl.Count() @L.T("rooms")</span></div>
+            <div class="room-cards-grid">
+              @foreach (var r in fl) {
+                <div class="room-card room-card-item"
+                     data-search="@($"{r.Code} {r.Name}".ToLower())"
+                     data-type="@r.Type" data-status="@r.Status">
+                  <div class="room-card-head">
+                    <div><div class="room-card-code"><i class="bi bi-hash"></i>@r.Code</div>
+                      <div class="room-card-name">@r.Name</div></div>
+                    <span class="badge-status @StatusCls(r.Status)" @(r.Status == "Draft/Generated Overlap" ? $"data-bs-toggle=\"tooltip\" title=\"{L.T("This overlap is caused by draft or generated timetable versions. Archive old generated timetables to release rooms.")}\"" : "")>@StatusLabel(r.Status)</span>
+                  </div>
+                  <div class="room-card-meta">
+                    <span class="badge @TypeBadgeCls(r.Type)" style="font-weight: 500; padding: 0.25rem 0.5rem; font-size: 0.75rem;">@TypeLabel(r.Type)</span>
+                    <span class="text-muted small"><i class="bi bi-people"></i> @r.Capacity</span>
+                    <span class="text-muted small">آ· @bName آ· F@(r.Floor)</span>
+                  </div>
+                  <div class="room-card-features">
+                    <span class="feat @(r.HasProjector ? "feat-on" : "feat-off")" title="@L.T("Projector")"><i class="bi bi-projector"></i></span>
+                    <span class="feat @(r.HasComputers ? "feat-on" : "feat-off")" title="@L.T("Computers")"><i class="bi bi-pc-display"></i></span>
+                    <span class="feat @(r.HasWhiteboard ? "feat-on" : "feat-off")" title="@L.T("Whiteboard")"><i class="bi bi-easel"></i></span>
+                  </div>
+                  <div class="room-card-foot">
+                    <small class="text-muted">@r.ScheduledSessions @L.T("sessions") &middot; @r.UtilizationPct%</small>
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-id="@r.Id" data-form="roomForm" data-modal="#roomModal" data-get-url="/Rooms/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+                      <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" data-confirm="@L.T(r.IsActive ? "Deactivate" : "Activate") @r.Name?">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+                      @if(canUnlink) {
+                      <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Rooms/UnlinkInfo/@r.Id" data-confirm-url="/Rooms/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+                      }                      <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline" data-confirm="@L.T("Delete") @r.Name?">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="roomModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <form asp-action="Save" method="post" id="roomForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()<input type="hidden" name="Id" />
+      <div class="modal-header bg-light">
+        <div><h5 class="modal-title text-primary"><i class="bi bi-door-open me-2"></i><span class="lbl-add">@L.T("Add Room")</span><span class="lbl-edit d-none">@L.T("Edit Room")</span></h5>
+          <div class="text-muted small">@L.T("Manage room information and scheduling requirements.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4 bg-light">
+        
+        <!-- Room Identity -->
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                <h6 class="mb-0 text-secondary"><i class="bi bi-fingerprint me-2"></i>@L.T("Room Identity")</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">@L.T("Code") <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control text-uppercase force-en-digits" name="Code" id="roomCodeInput" maxlength="30" required data-uppercase-no-space data-allow-dash placeholder="A-101" dir="ltr" />
+                            <button type="button" class="btn btn-outline-secondary" id="btnGenerateRoomCode" title="@L.T("Generate")"><i class="bi bi-magic"></i> @L.T("Generate")</button>
+                        </div>
+                        <div class="form-text small">@L.T("Generated from building prefix and room number.")</div>
+                        <div class="invalid-feedback">@L.T("Required.")</div>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" id="autoGenerateCode" checked>
+                            <label class="form-check-label small" for="autoGenerateCode">@L.T("Auto-generate room code")</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">@L.T("Name") <span class="text-danger">*</span></label>
+                        <input class="form-control" name="Name" maxlength="150" required placeholder="Lecture Hall A" />
+                        <div class="invalid-feedback">@L.T("Required.")</div>
+                        
+                        <div class="mt-3">
+                            <label class="form-label fw-semibold">@L.T("Status")</label>
+                            <div class="form-check form-switch mt-1">
+                                <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                                <input type="hidden" name="IsActive" value="false" />
+                                <label class="form-check-label">@L.T("Active")</label>
+                            </div>
+                            <div class="form-text small">@L.T("Inactive rooms are excluded from scheduling.")</div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">@L.T("Type") <span class="text-danger">*</span></label>
+                        <select class="form-select" name="Type" required>
+                          <option value="@((int)RoomType.LectureHall)">@L.T("Lecture Hall")</option>
+                          <option value="@((int)RoomType.TutorialRoom)">@L.T("Tutorial Room")</option>
+                          <option value="@((int)RoomType.Lab)">@L.T("Lab")</option>
+                          <option value="@((int)RoomType.ComputerLab)">@L.T("Computer Lab")</option>
+                          <option value="@((int)RoomType.Studio)">@L.T("Studio")</option>
+                          <option value="@((int)RoomType.OutOfService)">@L.T("Out of Service")</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Location -->
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                <h6 class="mb-0 text-secondary"><i class="bi bi-geo-alt me-2"></i>@L.T("Location")</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">@L.T("Building") <span class="text-danger">*</span></label>
+                        <select class="form-select" name="BuildingId" id="roomBuildingSel" required>
+                          <option value="" data-prefix="">-- @L.T("Select building") --</option>
+                          @foreach (var b in buildings) { <option value="@b.Id" data-floors="@b.FloorsCount" data-prefix="@b.Code">@b.NameEn (@b.Code)</option> }
+                        </select>
+                        <div class="invalid-feedback">@L.T("Required.")</div>
+                        @if (!buildings.Any()) { <div class="text-warning small mt-1"><i class="bi bi-exclamation-triangle"></i> @L.T("No buildings yet -- add them in Settings.")</div> }
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">@L.T("Floor") <span class="text-danger">*</span></label>
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" lang="en" class="form-control force-en-digits" name="Floor" id="roomFloorInput" value="1" required />
+                        <div class="invalid-feedback">@L.T("Required.")</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">@L.T("Room Number")</label>
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" lang="en" class="form-control force-en-digits text-uppercase" name="RoomNumber" id="roomNumberInput" maxlength="20" placeholder="101" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Capacity & Scheduling -->
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                <h6 class="mb-0 text-secondary"><i class="bi bi-people me-2"></i>@L.T("Capacity & Scheduling")</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">@L.T("Capacity") <span class="text-danger">*</span></label>
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" lang="en" class="form-control force-en-digits" name="Capacity" value="30" required />
+                        <div class="form-text small">@L.T("Number of students this room can hold.")</div>
+                        <div class="invalid-feedback">@L.T("Must be greater than 0.")</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features -->
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                <h6 class="mb-0 text-secondary"><i class="bi bi-tools me-2"></i>@L.T("Features / Amenities")</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="HasProjector" value="true" id="rHasProj" />
+                    <input type="hidden" name="HasProjector" value="false" />
+                    <label class="form-check-label" for="rHasProj"><i class="bi bi-projector"></i> @L.T("Has Projector")</label></div></div>
+                  <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="HasComputers" value="true" id="rHasComp" />
+                    <input type="hidden" name="HasComputers" value="false" />
+                    <label class="form-check-label" for="rHasComp"><i class="bi bi-pc-display"></i> @L.T("Has Computers")</label></div></div>
+                  <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="HasWhiteboard" value="true" id="rHasWB" checked />
+                    <input type="hidden" name="HasWhiteboard" value="false" />
+                    <label class="form-check-label" for="rHasWB"><i class="bi bi-easel"></i> @L.T("Has Whiteboard")</label></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="card border-0 shadow-sm mb-0">
+            <div class="card-body">
+                <label class="form-label fw-semibold">@L.T("Notes")</label>
+                <textarea class="form-control" name="Notes" id="roomNotes" rows="2" maxlength="500" placeholder="@L.T("Any special instructions or details about this room...")"></textarea>
+            </div>
+        </div>
+
+      </div>
+      <div class="modal-footer bg-white">
+        <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="submit" class="btn btn-accent btn-save"><span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save")</span><span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span></button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+<script>
+    const enDigitsMap = { 'ظ ': '0', 'ظ،': '1', 'ظ¢': '2', 'ظ£': '3', 'ظ¤': '4', 'ظ¥': '5', 'ظ¦': '6', 'ظ§': '7', 'ظ¨': '8', 'ظ©': '9', 'غ°': '0', 'غ±': '1', 'غ²': '2', 'غ³': '3', 'غ´': '4', 'غµ': '5', 'غ¶': '6', 'غ·': '7', 'غ¸': '8', 'غ¹': '9' };
+    function toEnDigits(str) {
+        if (!str) return str;
+        return str.replace(/[ظ -ظ©غ°-غ¹]/g, function (d) { return enDigitsMap[d]; });
+    }
+    
+    document.querySelectorAll('.force-en-digits').forEach(input => {
+        input.addEventListener('input', function() {
+            var start = this.selectionStart;
+            var end = this.selectionEnd;
+            var original = this.value;
+            var converted = toEnDigits(original);
+            if (original !== converted) {
+                this.value = converted;
+                this.setSelectionRange(start, end);
+            }
+        });
+    });
+
+    const roomModalEl = document.getElementById('roomModal');
+    const bldgSel = document.getElementById('roomBuildingSel');
+    const roomNoInput = document.getElementById('roomNumberInput');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const autoGenCheck = document.getElementById('autoGenerateCode');
+    const btnGen = document.getElementById('btnGenerateRoomCode');
+
+    function updateCodeReadonly() {
+        if (!autoGenCheck) return;
+        if (autoGenCheck.checked) {
+            roomCodeInput.setAttribute('readonly', 'readonly');
+            roomCodeInput.classList.add('bg-light');
+        } else {
+            roomCodeInput.removeAttribute('readonly');
+            roomCodeInput.classList.remove('bg-light');
+        }
+    }
+
+    function generateCode() {
+        if (!autoGenCheck || !autoGenCheck.checked && this !== btnGen) return; // btnGen overrides
+        var opt = bldgSel.options[bldgSel.selectedIndex];
+        var prefix = opt ? (opt.dataset.prefix || '') : '';
+        var num = roomNoInput.value.trim();
+        if (prefix || num) {
+            roomCodeInput.value = (prefix + num).toUpperCase();
+        }
+    }
+
+    if(autoGenCheck) {
+        autoGenCheck.addEventListener('change', function() {
+            updateCodeReadonly();
+            if (this.checked) generateCode();
+        });
+    }
+    if(btnGen) {
+        btnGen.addEventListener('click', function() {
+            generateCode();
+        });
+    }
+    if (bldgSel) bldgSel.addEventListener('change', generateCode);
+    if (roomNoInput) roomNoInput.addEventListener('input', generateCode);
+
+    if (roomModalEl) {
+        roomModalEl.addEventListener('show.bs.modal', function(e) {
+            setTimeout(() => {
+                updateCodeReadonly();
+                document.querySelectorAll('.force-en-digits').forEach(input => {
+                    input.value = toEnDigits(input.value);
+                });
+                if(document.querySelector('.lbl-edit:not(.d-none)')) {
+                    if (autoGenCheck) autoGenCheck.checked = false;
+                    updateCodeReadonly();
+                } else {
+                    if (autoGenCheck) autoGenCheck.checked = true;
+                    updateCodeReadonly();
+                }
+            }, 100);
+        });
+    }
+
+    var rForm = document.getElementById('roomForm');
+    if (rForm) {
+        rForm.addEventListener('submit', function(e) {
+            document.querySelectorAll('.force-en-digits').forEach(input => {
+                input.value = toEnDigits(input.value);
+            });
+        });
+    }
+
+(function(){
+  var VKEY='rooms-view';
+  function applyView(v){
+    document.getElementById('viewTable').classList.toggle('d-none', v!=='table');
+    document.getElementById('viewBuilding').classList.toggle('d-none', v!=='building');
+    var rTable=document.getElementById('vmTable'), rBld=document.getElementById('vmBuilding');
+    if(rTable && rBld){ rTable.checked=(v==='table'); rBld.checked=(v==='building'); }
+    try{ localStorage.setItem(VKEY, v); }catch(e){}
+  }
+  var saved='table'; try{ saved=localStorage.getItem(VKEY)||'table'; }catch(e){}
+  applyView(saved);
+  document.querySelectorAll('input[name="viewMode"]').forEach(function(el){
+    el.addEventListener('change', function(){ if(el.checked) applyView(el.value); });
+  });
+
+  var rBldgSel = document.getElementById('roomBuildingSel');
+  var rFlrInp = document.getElementById('roomFloorInput');
+  if (rBldgSel && rFlrInp) {
+    rBldgSel.addEventListener('change', function() {
+      var opt = this.options[this.selectedIndex];
+      if (opt && opt.dataset.floors) {
+        var maxF = parseInt(opt.dataset.floors, 10);
+        rFlrInp.max = maxF;
+        rFlrInp.setAttribute('placeholder', 'Max: ' + maxF);
+        if (parseInt(rFlrInp.value, 10) > maxF) rFlrInp.value = maxF;
+      } else {
+        rFlrInp.removeAttribute('max');
+        rFlrInp.removeAttribute('placeholder');
+      }
+    });
+  }
+
+  // Bind notes when editing
+  document.addEventListener('entityEditLoaded', function(e) {
+    if (e.detail && e.detail.formId === 'roomForm') {
+        var d = e.detail.data;
+        var notesEl = document.getElementById('roomNotes');
+        if (notesEl) notesEl.value = d.notes || '';
+        
+        // Trigger building change to set max floor
+        if (rBldgSel) {
+            var evt = new Event('change');
+            rBldgSel.dispatchEvent(evt);
+        }
+    }
+  });
+
+  // Hotfix: Ensure DetailsPanel respects live filter values & closes on change
+  function closeDetailsPanels() {
+      document.querySelectorAll('.row-detail').forEach(function(r) { r.classList.add('d-none'); });
+      document.querySelectorAll('.toggle-btn i').forEach(function(i) {
+          if (i.classList.contains('bi-x-lg')) i.className = 'bi bi-eye';
+      });
+  }
+
+  document.getElementById('utilizationScope')?.addEventListener('change', closeDetailsPanels);
+  document.querySelector('select[name="semesterId"]')?.addEventListener('change', closeDetailsPanels);
+  document.querySelector('select[name="selectedTimetableId"]')?.addEventListener('change', closeDetailsPanels);
+
+  document.addEventListener('click', function(ev) {
+      var btn = ev.target.closest('.toggle-btn');
+      if (btn) {
+          var scope = document.getElementById('utilizationScope')?.value || 'ResourceHolding';
+          var sem = document.querySelector('select[name="semesterId"]')?.value || '';
+          var tt = document.querySelector('select[name="selectedTimetableId"]')?.value || '';
+          btn.dataset.url = '/Rooms/DetailsPanel/' + (btn.dataset.id || '') + '?utilizationScope=' + scope + '&semesterId=' + sem + '&selectedTimetableId=' + tt;
+      }
+  }, true);
+
+  window.refreshDetailsPanelDate = async function(roomId, date) {
+      var detailRow = document.querySelector('.row-detail[data-id="' + roomId + '"]');
+      if (!detailRow) return;
+      var target = detailRow.querySelector('.detail-target');
+      var toggleBtn = document.querySelector('.toggle-btn[data-id="' + roomId + '"]');
+      var baseUrl = toggleBtn ? (toggleBtn.dataset.url || '/Rooms/DetailsPanel/' + roomId) : ('/Rooms/DetailsPanel/' + roomId);
+      var url = baseUrl + (baseUrl.indexOf('?') !== -1 ? '&' : '?') + 'date=' + encodeURIComponent(date || '');
+
+      if (target) {
+          target.innerHTML = '<div class="p-4 text-center text-muted"><div class="spinner-border spinner-border-sm me-2"></div>' + (window.T ? window.T('Loading...') : 'Loading...') + '</div>';
+      }
+      try {
+          var resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          var html = await resp.text();
+          if (target) target.innerHTML = html;
+          setTimeout(function () {
+              var tabEl = document.querySelector('#availability-tab-' + roomId);
+              if (tabEl) new bootstrap.Tab(tabEl).show();
+          }, 50);
+      } catch (err) {
+          if (target) target.innerHTML = '<div class="p-3 text-danger"><i class="bi bi-x-circle"></i> @L.T("Error loading details.")</div>';
+      }
+  };
+
+  window.submitInlineReservation = async function(e, roomId) {
+      e.preventDefault();
+      var form = e.target;
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+      }
+      try {
+          var formData = new FormData(form);
+          var resp = await fetch('/RoomReservations/Create', {
+              method: 'POST',
+              body: formData,
+              headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          });
+          var res = await resp.json();
+          if (res && res.success) {
+              var dateInp = document.getElementById('inlineAvailDate-' + roomId);
+              window.refreshDetailsPanelDate(roomId, dateInp ? dateInp.value : '');
+          } else {
+              alert((res && res.message) ? res.message : '@L.T("Failed to create reservation.")');
+              if (btn) { btn.disabled = false; btn.textContent = '@L.T("Save")'; }
+          }
+      } catch (err) {
+          alert('@L.T("Error connecting to server.")');
+          if (btn) { btn.disabled = false; btn.textContent = '@L.T("Save")'; }
+      }
+  };
+})();
+</script>
+}
+

@@ -1,0 +1,180 @@
+@using UniversityTimetablingSystem.Web.Helpers
+@model UniversityTimetablingSystem.Web.ViewModels.ActivityLogFilterViewModel
+@{
+    ViewData["Title"] = @L.T("Activity Logs");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="h4 mb-1">@L.T("Activity Logs")</h2>
+        <p class="text-muted mb-0">@L.T("Track important changes and administrative actions across the system.")</p>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">@L.T("Search")</label>
+                    <input type="text" asp-for="SearchTerm" class="form-control" placeholder="@L.T("Search user, action, entity...")" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">@L.T("Category")</label>
+                    <select asp-for="Category" class="form-select">
+                        <option value="">@L.T("All Categories")</option>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">@L.T("Date From")</label>
+                    <input type="date" lang="en" asp-for="DateFrom" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">@L.T("Date To")</label>
+                    <input type="date" lang="en" asp-for="DateTo" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">@L.T("Action")</label>
+                    <select asp-for="ActionType" class="form-select">
+                        <option value="">@L.T("All Actions")</option>
+                        @foreach (var act in Model.ActionTypes)
+                        {
+                            <option value="@act">@act</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>@L.T("Date / Time")</th>
+                    <th>@L.T("User")</th>
+                    <th>@L.T("Action")</th>
+                    <th>@L.T("Entity")</th>
+                    <th>@L.T("Record")</th>
+                    <th>@L.T("Description")</th>
+                    <th class="text-end">@L.T("Actions")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Logs.Any())
+                {
+                    foreach (var log in Model.Logs)
+                    {
+                        var badgeClass = "bg-secondary";
+                        if (log.Action.EndsWith(".Create") || log.Action.EndsWith(".Success") || log.Action == "Conflicts.Resolve") badgeClass = "bg-success";
+                        else if (log.Action.EndsWith(".Update") || log.Action.EndsWith(".UpdatePermissions")) badgeClass = "bg-primary";
+                        else if (log.Action.EndsWith(".Delete") || log.Action.EndsWith(".Failed")) badgeClass = "bg-danger";
+                        else if (log.Action.EndsWith(".UnlinkData") || log.Action.Contains("Unlink")) badgeClass = "bg-warning text-dark";
+                        else if (log.Action.EndsWith(".Generate") || log.Action.EndsWith(".Regenerate")) badgeClass = "bg-dark text-white";
+
+                        <tr>
+                            <td>
+                                <div>@log.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</div>
+                                <small class="text-muted">@log.CreatedAt.ToLocalTime().ToString("hh:mm tt")</small>
+                            </td>
+                            <td>
+                                <div class="fw-bold">@(log.Username ?? "System")</div>
+                                @if (!string.IsNullOrEmpty(log.UserRole))
+                                {
+                                    <small class="text-muted">@log.UserRole</small>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @badgeClass">@log.Action</span>
+                            </td>
+                            <td>@log.EntityName</td>
+                            <td>@log.EntityDisplayName</td>
+                            <td class="text-truncate" style="max-width: 250px;" title="@log.Description">
+                                @log.Description
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="viewDetails(@log.Id)">
+                                    <i class="bi bi-eye"></i> @L.T("View Details")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            @L.T("No activity logs found matching the criteria.")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer bg-white border-top-0 d-flex justify-content-between align-items-center">
+            <span class="text-muted small">@string.Format(L.T("Showing {0} to {1} of {2} entries").ToString(), ((Model.PageIndex - 1) * Model.PageSize) + 1, Math.Min(Model.PageIndex * Model.PageSize, Model.TotalRecords), Model.TotalRecords)</span>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.PageIndex == 1 ? "disabled" : "")">
+                    <a class="page-link" href="@Url.Action("Index", new { PageIndex = Model.PageIndex - 1, SearchTerm = Model.SearchTerm, Category = Model.Category, ActionType = Model.ActionType, DateFrom = Model.DateFrom, DateTo = Model.DateTo })">@L.T("Previous")</a>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link">@Model.PageIndex / @Model.TotalPages</span>
+                </li>
+                <li class="page-item @(Model.PageIndex == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" href="@Url.Action("Index", new { PageIndex = Model.PageIndex + 1, SearchTerm = Model.SearchTerm, Category = Model.Category, ActionType = Model.ActionType, DateFrom = Model.DateFrom, DateTo = Model.DateTo })">@L.T("Next")</a>
+                </li>
+            </ul>
+        </div>
+    }
+</div>
+
+<!-- Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Activity Log Details")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailsModalBody">
+                <div class="text-center my-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">@L.T("Loading...")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function viewDetails(id) {
+            var modal = new bootstrap.Modal(document.getElementById('detailsModal'));
+            modal.show();
+            
+            fetch('@Url.Action("Details")/' + id)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('detailsModalBody').innerHTML = html;
+                })
+                .catch(error => {
+                    document.getElementById('detailsModalBody').innerHTML = '<div class="alert alert-danger">@L.T("Error loading details.")</div>';
+                });
+        }
+    </script>
+}

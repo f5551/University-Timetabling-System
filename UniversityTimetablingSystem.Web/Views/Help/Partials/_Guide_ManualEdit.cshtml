@@ -1,0 +1,77 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-pencil-square"></i></span>
+            @L.T("Manual Edit Guide")
+        </h2>
+        <p class="lead text-secondary mb-5">Gain precise control over your timetable. The Manual Edit mode allows you to drag-and-drop, add, edit, or delete sessions individually while the system actively validates your moves.</p>
+
+        <h4 class="fw-bold mt-4 mb-4 text-dark border-bottom pb-2">@L.T("Manual Edit Flow")</h4>
+        
+        <!-- Premium HTML Flow Diagram -->
+        <div class="flow-container mb-5 shadow-sm">
+            <div class="flow-node highlight"><i class="bi bi-calendar3 me-2"></i> @L.T("Open Timetable")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node highlight"><i class="bi bi-unlock me-2"></i> @L.T("Enable Manual Edit")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node"><i class="bi bi-cursor me-2"></i>Click Cell / Session</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-warning border-warning bg-warning bg-opacity-10"><i class="bi bi-shield-exclamation me-2"></i> @L.T("Validate Rules")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-success border-success bg-success bg-opacity-10"><i class="bi bi-cloud-arrow-up me-2"></i> @L.T("Save Changes")</div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <h4 class="fw-bold mb-4 text-dark">Real-Time Validation Alerts</h4>
+                <p class="text-secondary mb-4">When you attempt to manually place or move a session, the system instantly evaluates the new position against all constraints.</p>
+                
+                <div class="d-flex flex-column gap-3 mb-5">
+                    <div class="d-flex align-items-start p-3 bg-white border border-danger border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-x-octagon-fill fs-3 text-danger me-3 mt-1"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Critical (Blocks Saving)")</h6>
+                            <p class="text-secondary small mb-0">Occurs during severe conflicts like Room double-booking, Instructor double-booking, or Student Group overlapping.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start p-3 bg-white border border-danger border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-door-closed-fill fs-3 text-danger me-3 mt-1"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Type Mismatch (Blocks Saving)")</h6>
+                            <p class="text-secondary small mb-0">Occurs if the selected Room Type does not match the course requirement (e.g., trying to place a Lab session inside an Auditorium).</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start p-3 bg-white border border-warning border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3 mt-1"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Warning (Allows Saving)")</h6>
+                            <p class="text-secondary small mb-0">Occurs for minor issues, such as if the room's physical capacity is slightly less than the student group size (subject to your specific Settings tolerance).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-5 text-center mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/manual-edit.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100 border" alt="Manual Edit Interface Placeholder" onclick="openImageModal(this.src, 'Manual Edit mode showing unscheduled sessions and the interactive grid.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <div class="alert alert-warning mt-4 d-flex align-items-start border-0 border-start border-warning border-4 rounded shadow-sm bg-warning bg-opacity-10">
+            <i class="bi bi-cone-striped fs-3 text-warning me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Remember the Hierarchy")</h6>
+                <p class="mb-0 text-dark">An Auditorium is valid for Theory sessions (which usually require a standard Lecture Hall), but it is strictly invalid for Practical sessions (which require a Lab).</p>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-info rounded-pill px-4" onclick="goToTab('tab-generate')"><i class="bi bi-cpu me-2"></i>@L.T("Generating Timetables")</button>
+            <button class="btn btn-outline-secondary rounded-pill px-4" onclick="goToTab('tab-rooms')"><i class="bi bi-door-open me-2"></i>@L.T("Rooms & Room Types")</button>
+        </div>
+    </div>
+</div>

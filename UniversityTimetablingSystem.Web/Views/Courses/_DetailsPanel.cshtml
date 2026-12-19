@@ -1,0 +1,132 @@
+﻿@model EntityReportRow
+<div class="row g-3">
+    <div class="col-12">
+        <h5 class="mb-1 fw-bold text-dark">@Model.NameEn <small class="text-muted">/ @Model.NameAr</small></h5>
+        <div class="text-muted small">
+            @L.T("Code"): <strong class="badge bg-secondary">@Model.Code</strong> آ· 
+            @L.T("Semester"): <strong>@Model.Extras.GetValueOrDefault("Semester")</strong> آ· 
+            @L.T("Study Year"): <strong>@Model.Extras.GetValueOrDefault("StudyYear")</strong>
+        </div>
+    </div>
+
+    <!-- Academic Scope & Location -->
+    <div class="col-md-6">
+        <div class="card border-0 bg-white h-100 shadow-xs">
+            <div class="card-body">
+                <h6 class="fw-bold text-muted small mb-3"><i class="bi bi-mortarboard-fill text-primary"></i> @L.T("Academic Scope")</h6>
+                <table class="table table-sm table-borderless mb-0 small">
+                    <tr>
+                        <td class="text-muted" style="width: 35%">@L.T("Department")</td>
+                        <td class="fw-semibold">@Model.Extras.GetValueOrDefault("Department")</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">@L.T("Programs")</td>
+                        <td class="fw-semibold">@Model.SubParentEn</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">@L.T("Instructors")</td>
+                        <td class="fw-semibold">
+                            @{
+                                var detailsInstJson = Model.Extras.GetValueOrDefault("CourseInstructorsJson", "[]");
+                                var detailsInstList = System.Text.Json.JsonSerializer.Deserialize<List<System.Text.Json.JsonElement>>(detailsInstJson) ?? new List<System.Text.Json.JsonElement>();
+                                var thInstructors = detailsInstList.Where(x => x.GetProperty("SessionType").GetString() == "Theory").ToList();
+                                var prInstructors = detailsInstList.Where(x => x.GetProperty("SessionType").GetString() == "Practical").ToList();
+                                var legacyDetailsInst = Model.Extras.GetValueOrDefault("AssignedInstructorId", "");
+                            }
+                            @if (thInstructors.Any() || prInstructors.Any())
+                            {
+                                @if (thInstructors.Any())
+                                {
+                                    <div class="mb-1"><span class="badge bg-primary me-1">@L.T("Theory")</span> @string.Join(", ", thInstructors.Select(x => x.GetProperty("NameEn").GetString()))</div>
+                                }
+                                @if (prInstructors.Any())
+                                {
+                                    <div><span class="badge bg-success me-1">@L.T("Practical")</span> @string.Join(", ", prInstructors.Select(x => x.GetProperty("NameEn").GetString()))</div>
+                                }
+                            }
+                            else if (!string.IsNullOrEmpty(legacyDetailsInst))
+                            {
+                                <span class="badge bg-secondary me-1">@L.T("Legacy")</span><span class="text-primary">@Model.Extras.GetValueOrDefault("Instructor")</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">@L.T("--")</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">@L.T("Linked Groups")</td>
+                        <td class="fw-semibold">@Model.GroupsCount</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hours & Room Setup -->
+    <div class="col-md-6">
+        <div class="card border-0 bg-white h-100 shadow-xs">
+            <div class="card-body">
+                <h6 class="fw-bold text-muted small mb-3"><i class="bi bi-clock-fill text-warning"></i> @L.T("Hours & Room Setup")</h6>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">@L.T("Hours (L/T/P)")</div>
+                            <div class="fw-bold">@Model.Extras.GetValueOrDefault("LectureHours", "0") / @Model.Extras.GetValueOrDefault("TutorialHours", "0") / @Model.Extras.GetValueOrDefault("LabHours", "0")</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">@L.T("Sessions (Th/Pr)")</div>
+                            <div class="fw-bold">@Model.Extras.GetValueOrDefault("SessionsPerWeek", "0") / @Model.Extras.GetValueOrDefault("LabSessions", "0")</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">@L.T("Theory Room Type")</div>
+                            <div class="fw-bold text-primary text-xs text-truncate" title="@L.T(Model.Extras.GetValueOrDefault("TheoryRoomType", "--"))">@L.T(Model.Extras.GetValueOrDefault("TheoryRoomType", "--"))</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">@L.T("Practical Room Type")</div>
+                            <div class="fw-bold text-success text-xs text-truncate" title="@L.T(Model.Extras.GetValueOrDefault("PracticalRoomType", "--"))">@L.T(Model.Extras.GetValueOrDefault("PracticalRoomType", "--"))</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Statistics -->
+    <div class="col-md-3"><div class="kpi-card bg-white border-0 shadow-xs"><div class="kpi-label">@L.T("Required Sessions")</div><div class="kpi-value">@Model.RequiredSessions</div></div></div>
+    <div class="col-md-3"><div class="kpi-card bg-white border-0 shadow-xs"><div class="kpi-label">@L.T("Scheduled Sessions")</div><div class="kpi-value text-success">@Model.ScheduledSessions</div></div></div>
+    <div class="col-md-3"><div class="kpi-card bg-white border-0 shadow-xs"><div class="kpi-label">@L.T("Unscheduled Sessions")</div><div class="kpi-value text-warning">@Model.UnscheduledSessions</div></div></div>
+    <div class="col-md-3"><div class="kpi-card bg-white border-0 shadow-xs"><div class="kpi-label">@L.T("Conflicts")</div><div class="kpi-value @(Model.ConflictsCount > 0 ? "text-danger" : "text-muted")">@Model.ConflictsCount</div></div></div>
+
+    <div class="col-md-12">
+        <div class="card border-0 bg-white shadow-xs">
+            <div class="card-body">
+                <div class="kpi-label">@L.T("Schedule Completion")</div>
+                <div class="progress progress-medium mt-2">
+                    <div class="progress-bar bg-success" role="progressbar" style="width:@Model.CompletionPct%" aria-valuenow="@Model.CompletionPct" aria-valuemin="0" aria-valuemax="100">@Model.CompletionPct%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card border-0 bg-white shadow-xs">
+            <div class="card-header bg-white fw-bold">@L.T("Issues")</div>
+            <div class="card-body">
+                @if (!Model.Issues.Any()) { 
+                    <div class="text-success"><i class="bi bi-check-circle"></i> @L.T("Course is ready for scheduling.")</div> 
+                }
+                else { 
+                    <ul class="mb-0 text-danger small">@foreach (var i in Model.Issues) { <li>@L.T(i)</li> }</ul> 
+                }
+            </div>
+        </div>
+    </div>
+</div>
+

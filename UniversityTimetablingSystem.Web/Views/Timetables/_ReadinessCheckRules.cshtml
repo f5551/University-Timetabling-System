@@ -1,0 +1,186 @@
+﻿@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+
+<div class="card mt-4 mb-4" id="readinessCheckRulesCard">
+    <div class="card-header bg-light" role="button" data-bs-toggle="collapse" data-bs-target="#readinessCheckRulesCollapse" aria-expanded="false" aria-controls="readinessCheckRulesCollapse">
+        <h5 class="mb-0 d-flex justify-content-between align-items-center text-dark">
+            <span>
+                <i class="bi bi-shield-check me-2"></i>
+                @(isAr ? "قواعد فحص الجاهزية (Readiness Check Rules)" : "Readiness Check Rules")
+            </span>
+            <i class="bi bi-chevron-down"></i>
+        </h5>
+    </div>
+    <div id="readinessCheckRulesCollapse" class="collapse">
+        <div class="card-body">
+        <p class="text-muted small mb-4">
+            @(isAr ? "حدد الفحوصات المتقدمة التي ترغب في تضمينها قبل توليد الجدول. تعطيل أي فحص سيخفي تنبيهاته فقط ولن يغير من قواعد خوارزمية التوليد." : "Select the advanced checks to include before generating the timetable. Disabling a check only hides its alerts and does not change the generation algorithm rules.")
+        </p>
+
+        <!-- Core Checks -->
+        <h6 class="fw-bold mb-3">@(isAr ? "الفحوصات الأساسية (مطلوبة دائماً)" : "Core Checks (Always Required)")</h6>
+        <div class="row mb-4">
+            <div class="col-md-6 mb-2">
+                <div class="d-flex align-items-center p-2 border rounded bg-light">
+                    <i class="bi bi-lock-fill text-secondary me-2"></i>
+                    <span class="flex-grow-1">@(isAr ? "صلاحية الفصل، البرنامج، الأيام، والفترات" : "Semester, Program, Days, and Slots Validity")</span>
+                    <span class="badge bg-secondary">@L.T("Required")</span>
+                </div>
+            </div>
+            <div class="col-md-6 mb-2">
+                <div class="d-flex align-items-center p-2 border rounded bg-light">
+                    <i class="bi bi-lock-fill text-secondary me-2"></i>
+                    <span class="flex-grow-1">@(isAr ? "توفر المجموعات، المواد، والقاعات" : "Groups, Courses, and Rooms Availability")</span>
+                    <span class="badge bg-secondary">@L.T("Required")</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Advanced Checks -->
+        <h6 class="fw-bold mb-3">@(isAr ? "الفحوصات المتقدمة (قابلة للتخصيص)" : "Advanced Checks (Customizable)")</h6>
+        <div class="row">
+            <!-- Courses Without Linked Groups -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkCoursesWithoutLinkedGroups">
+                            @(isAr ? "مواد بدون مجموعات مرتبطة" : "Courses Without Linked Groups")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkCoursesWithoutLinkedGroups" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتحقق مما إذا كانت هناك مواد لم يتم ربطها بأي من المجموعات المختارة للجدول." : "Checks if there are courses that are not linked to any of the selected groups.")</p>
+                    <span class="badge bg-danger">@L.T("Critical")</span>
+                </div>
+            </div>
+
+            <!-- Courses Without Instructor -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkCoursesWithoutInstructor">
+                            @(isAr ? "مواد بدون مدرس" : "Courses Without Instructor")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkCoursesWithoutInstructor" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتحقق من وجود مدرس معين ومفعل لكل مادة." : "Checks if an active instructor is assigned to each course.")</p>
+                    <span class="badge bg-danger">@L.T("Critical")</span>
+                </div>
+            </div>
+
+            <!-- Zero Required Sessions -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkZeroRequiredSessions">
+                            @(isAr ? "مواد بدون جلسات مطلوبة" : "Courses With Zero Required Sessions")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkZeroRequiredSessions" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتحقق من وجود مواد لا تتطلب أي جلسات (ساعات صفرية)." : "Checks for courses that do not require any sessions (zero hours).")</p>
+                    <span class="badge bg-danger">@L.T("Critical")</span>
+                </div>
+            </div>
+
+            <!-- Room Type Compatibility -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkRoomTypeCompatibility">
+                            @(isAr ? "توافق نوع القاعات" : "Room Type Compatibility")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkRoomTypeCompatibility" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتأكد من توفر القاعات بالأنواع المطلوبة للمواد (عملي/نظري)." : "Ensures that rooms of the required types (practical/theory) are available.")</p>
+                    <span class="badge bg-danger">@L.T("Critical")</span>
+                </div>
+            </div>
+
+            <!-- Group Capacity Against Rooms -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkGroupCapacityAgainstRooms">
+                            @(isAr ? "سعة المجموعات مقابل القاعات" : "Group Capacity vs Rooms")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkGroupCapacityAgainstRooms" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتحقق مما إذا كان عدد طلاب المجموعة يتجاوز سعة أكبر قاعة متاحة." : "Checks if a group's student count exceeds the capacity of the largest available room.")</p>
+                    <span class="badge bg-danger">@L.T("Critical")</span>
+                </div>
+            </div>
+
+            <!-- Enough Available Slots -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkEnoughAvailableSlots">
+                            @(isAr ? "كفاية الفترات الزمنية المتاحة" : "Enough Available Slots")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkEnoughAvailableSlots" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "يتحقق من وجود فترات زمنية كافية للمجموعة لتغطية جميع الجلسات المطلوبة." : "Checks if there are enough time slots available for a group to cover all required sessions.")</p>
+                    <span class="badge bg-warning text-dark">@L.T("Warning")</span>
+                </div>
+            </div>
+
+            <!-- Instructor Availability Configured -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkInstructorAvailabilityConfigured">
+                            @(isAr ? "إعداد توافر المدرسين" : "Instructor Availability Configured")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkInstructorAvailabilityConfigured" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "ينبه إذا كان المدرس لا يمتلك أي أوقات توافر مدخلة في النظام." : "Alerts if an assigned instructor has no availability times configured in the system.")</p>
+                    <span class="badge bg-warning text-dark">@L.T("Warning")</span>
+                </div>
+            </div>
+
+            <!-- Too Few Suitable Rooms -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkTooFewSuitableRooms">
+                            @(isAr ? "قلة القاعات المناسبة" : "Too Few Suitable Rooms")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkTooFewSuitableRooms" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "ينبه عند وجود قاعات قليلة جداً لنوع معين مطلوب بشدة." : "Alerts when there are very few rooms of a highly required type.")</p>
+                    <span class="badge bg-warning text-dark">@L.T("Warning")</span>
+                </div>
+            </div>
+
+            <!-- Strict MaxHoursPerDay -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkStrictMaxHoursPerDay">
+                            @(isAr ? "صرامة الحد الأقصى للساعات اليومية" : "Strict Max Hours Per Day")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkStrictMaxHoursPerDay" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "ينبه إذا كان الحد الأقصى لساعات المجموعة في اليوم قليلاً جداً مما قد يسبب فشل التوليد." : "Alerts if the maximum hours per day for groups is set too low, which might cause scheduling failures.")</p>
+                    <span class="badge bg-warning text-dark">@L.T("Warning")</span>
+                </div>
+            </div>
+
+            <!-- Legacy Fallback Plan Items -->
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch p-3 border rounded h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <label class="form-check-label fw-bold" for="chkLegacyFallbackPlanItems">
+                            @(isAr ? "استخدام خطط بديلة قديمة" : "Legacy/Fallback Plan Items")
+                        </label>
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="chkLegacyFallbackPlanItems" checked>
+                    </div>
+                    <p class="text-muted small mb-1">@(isAr ? "ينبه إذا كانت المادة تعتمد على ربط قديم بالبرنامج بدلاً من خطة محددة." : "Alerts if a course relies on a legacy program mapping instead of a specific plan item.")</p>
+                    <span class="badge bg-warning text-dark">@L.T("Warning")</span>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>

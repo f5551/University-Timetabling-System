@@ -1,0 +1,140 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.ConflictsReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Conflicts Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Conflicts Report");
+        ViewData["ReportIcon"] = "bi-exclamation-triangle";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Conflicts Report"),
+            ReportCategory = L.T("Timetable Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ScopeLabel = Model.GetTimetableName(Model.TimetableId ?? 0),
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Timetable"), Value = Model.GetTimetableName(Model.TimetableId ?? 0) }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Conflicts"), Value = Model.Items.Count.ToString(), Severity = Model.Items.Count == 0 ? "success" : "danger" },
+                new() { Label = L.T("Critical"), Value = Model.Items.Count(i => i.Severity == "Critical").ToString(), Severity = "danger" },
+                new() { Label = L.T("Warnings"), Value = Model.Items.Count(i => i.Severity == "Warning").ToString(), Severity = "warning" },
+                new() { Label = L.T("Blocks Publishing"), Value = Model.Items.Count(i => i.BlocksPublishing).ToString(), Severity = "danger" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print border-top border-danger border-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">@L.T("Timetable") <span class="text-danger">*</span></label>
+                    <select asp-for="TimetableId" asp-items="Model.Timetables" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Timetable") --</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <button type="submit" class="btn btn-danger btn-sm mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.TimetableId.HasValue)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive report-table-wrapper print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle report-table print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Conflict Type")</span><span class="print-label">@L.T("Type")</span></th>
+                                <th>@L.T("Severity")</th>
+                                <th>@L.T("Day")</th>
+                                <th><span class="screen-label">@L.T("Time Slot")</span><span class="print-label">@L.T("Time")</span></th>
+                                <th><span class="screen-label">@L.T("Affected Resource")</span><span class="print-label">@L.T("Resource")</span></th>
+                                <th><span class="screen-label">@L.T("Blocks Publishing")</span><span class="print-label">@L.T("Blocks")</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">
+                                        <i class="bi bi-check-circle-fill text-success fs-1 d-block mb-2"></i>
+                                        @L.T("No conflicts found in this timetable.")
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@item.ConflictType</td>
+                                        <td>
+                                            @if (item.Severity == "Critical") { <span class="badge bg-danger">@L.T("Critical")</span> }
+                                            else { <span class="badge bg-warning text-dark">@L.T("Warning")</span> }
+                                        </td>
+                                        <td>@item.Day</td>
+                                        <td>@item.Time</td>
+                                        <td>@item.AffectedResource</td>
+                                        <td class="text-center">
+                                            @if (item.BlocksPublishing) { <i class="bi bi-x-circle-fill text-danger fs-5"></i> }
+                                            else { <i class="bi bi-dash-circle text-muted"></i> }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="alert alert-light border mt-4 d-flex align-items-center no-print shadow-sm">
+            <i class="bi bi-info-circle fs-3 text-primary me-3"></i>
+            <div>
+                <strong>@L.T("Note:")</strong> @L.T("This is a read-only report. To view affected sessions and resolve conflicts, please use the Conflicts Module via the Timetables page.")
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Timetable and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-exclamation-triangle";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>
+
+<style type="text/css" media="print">
+    @@page {
+        size: A4 landscape;
+        margin: 5mm;
+    }
+    /* Specific Column Widths for Conflicts */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 25%; font-weight: 500 !important; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { width: 15%; }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { width: 15%; }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 25%; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 10%; text-align: center !important; }
+</style>

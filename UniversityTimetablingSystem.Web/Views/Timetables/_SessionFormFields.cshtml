@@ -1,0 +1,77 @@
+@model UniversityTimetablingSystem.Web.ViewModels.TimetableDetailsVm
+<input type="hidden" name="UnscheduledSessionId" />
+<input type="hidden" name="SessionIndex" />
+<div class="form-section-head">
+  <i class="bi bi-mortarboard"></i><div><div class="fw-semibold">Academic Assignment</div><div class="text-muted small">Pick the course, group and instructor.</div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><label class="form-label">Course <span class="text-danger">*</span></label>
+    <select name="CourseId" class="form-select session-course-select" required><option value="">-- select --</option>
+      @foreach (var c in Model.Courses) {
+        var theoryInst = c.CourseInstructors?.Where(i => i.SessionType == UniversityTimetablingSystem.Domain.Enums.InstructorSessionType.Theory).Select(i => i.InstructorId).ToList() ?? new List<int>();
+        var practInst = c.CourseInstructors?.Where(i => i.SessionType == UniversityTimetablingSystem.Domain.Enums.InstructorSessionType.Practical).Select(i => i.InstructorId).ToList() ?? new List<int>();
+        <option value="@c.Id" data-duration="@(c.SessionDurationMinutes > 0 ? c.SessionDurationMinutes : 120)" data-theory-instructors="@System.Text.Json.JsonSerializer.Serialize(theoryInst)" data-practical-instructors="@System.Text.Json.JsonSerializer.Serialize(practInst)">@c.Code -- @c.NameEn</option>
+      }
+    </select></div>
+  <div class="col-md-4"><label class="form-label">Group <span class="text-danger">*</span></label>
+    <!-- Group Selection for Theory -->
+    <div class="js-group-select-container">
+        <select name="GroupId" class="form-select" required><option value="">-- select --</option>
+          @foreach (var g in Model.Groups) { <option value="@g.Id">@g.Code -- @g.Name</option> }
+        </select>
+    </div>
+
+    <!-- Lab Subgroup Selection for Practical -->
+    <div class="js-subgroup-edit-container d-none mb-2">
+        <select name="TimetableLabSubgroupId" class="form-select js-lab-subgroup-select" disabled></select>
+        <div class="form-text text-muted small mt-1 js-subgroup-info-text"></div>
+        <div class="alert alert-warning small py-2 px-3 mt-2 d-none js-subgroup-duplicate-warning">
+            <i class="bi bi-exclamation-triangle"></i> @L.T("Changing this may duplicate the selected lab subgroup and leave another subgroup without a session.")
+        </div>
+    </div>
+  </div>
+  <div class="col-md-4"><label class="form-label">Instructor <span class="text-danger">*</span></label>
+    <select name="InstructorId" class="form-select" required><option value="">-- select --</option>
+      @foreach (var i in Model.Instructors) { <option value="@i.Id">@i.NameEn</option> }
+    </select></div>
+</div>
+
+<div class="form-section-head">
+  <i class="bi bi-clock"></i><div><div class="fw-semibold">Scheduling</div><div class="text-muted small">When and where it takes place.</div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><label class="form-label">Day <span class="text-danger">*</span></label>
+    <select name="Day" class="form-select" required>
+      @foreach (var d in Model.AllowedDays.Count > 0 ? Model.AllowedDays : Model.Days) { <option value="@d">@d</option> }
+    </select></div>
+  <div class="col-md-3"><label class="form-label">Time Slot <span class="text-danger">*</span></label>
+    <select name="TimeSlotId" class="form-select" required><option value="">-- select --</option>
+      @foreach (var s in Model.TimeSlots) { <option value="@s.Id">@s.Name (@s.StartTime.ToString(@"hh\:mm")-@s.EndTime.ToString(@"hh\:mm"))</option> }
+    </select></div>
+  <div class="col-md-3"><label class="form-label">Room <span class="text-danger">*</span></label>
+    <select name="RoomId" class="form-select" required><option value="">-- select --</option>
+      @foreach (var r in Model.Rooms) { <option value="@r.Id">@r.Code -- cap @r.Capacity</option> }
+    </select></div>
+  <div class="col-md-3"><label class="form-label">@L.T("Session Type")</label>
+    <select name="SessionType" class="form-select">
+      @foreach (UniversityTimetablingSystem.Domain.Enums.CourseType ct in Enum.GetValues(typeof(UniversityTimetablingSystem.Domain.Enums.CourseType))) { <option value="@ct">@ct</option> }
+    </select></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <label class="form-label">@L.T("Duration (minutes)")</label>
+    <input type="text" inputmode="numeric" name="DurationMinutes" class="form-control session-duration-input" value="120" data-arabic-digits />
+    <div class="form-text">Auto-filled from course default.</div>
+  </div>
+  <div class="col-md-8">
+    <label class="form-label">Session Notes <span class="text-muted small">@L.T("(optional)")</span></label>
+    <input type="text" name="Notes" class="form-control" maxlength="500" placeholder="Optional note for this session..." />
+  </div>
+</div>
+
+<div class="alert alert-info small mb-0"><i class="bi bi-info-circle"></i>
+  The system checks room / instructor / group / capacity conflicts on save. Conflicting sessions are stored but flagged.
+  Only days allowed by this timetable appear in the Day dropdown.
+</div>
+

@@ -1,0 +1,86 @@
+@using UniversityTimetablingSystem.Web.Helpers
+@model UniversityTimetablingSystem.Web.ViewModels.ActivityLogViewModel
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <strong>@L.T("Action"):</strong> <span class="badge bg-secondary">@Model.Action</span>
+    </div>
+    <div class="col-md-6 text-md-end">
+        <strong>@L.T("Date"):</strong> @Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm:ss tt")
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <strong>@L.T("User"):</strong> @(Model.Username ?? "System")
+        @if (!string.IsNullOrEmpty(Model.UserRole))
+        {
+            <span class="text-muted small">(@Model.UserRole)</span>
+        }
+    </div>
+    <div class="col-md-6 text-md-end">
+        <strong>@L.T("IP Address"):</strong> @(Model.IpAddress ?? "N/A")
+    </div>
+</div>
+
+<div class="card mb-4 bg-light shadow-sm">
+    <div class="card-body py-2">
+        <div class="row">
+            <div class="col-md-4">
+                <strong>@L.T("Category"):</strong> @Model.Category
+            </div>
+            <div class="col-md-4">
+                <strong>@L.T("Entity"):</strong> @Model.EntityName
+            </div>
+            <div class="col-md-4">
+                <strong>@L.T("Record"):</strong> @Model.EntityDisplayName
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Description))
+{
+    <div class="mb-4">
+        <h6>@L.T("Description")</h6>
+        <div class="p-3 border rounded bg-white">
+            @Model.Description
+        </div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-6">
+        <h6>@L.T("Old Values")</h6>
+        <div class="p-3 border rounded bg-white" style="max-height: 400px; overflow-y: auto;">
+            @if (string.IsNullOrEmpty(Model.OldValues))
+            {
+                <span class="text-muted fst-italic">@L.T("None")</span>
+            }
+            else
+            {
+                <pre class="mb-0" style="font-size: 0.85rem;">@Model.OldValues</pre>
+            }
+        </div>
+    </div>
+    <div class="col-md-6">
+        <h6>@L.T("New Values")</h6>
+        <div class="p-3 border rounded bg-white" style="max-height: 400px; overflow-y: auto;">
+            @if (string.IsNullOrEmpty(Model.NewValues))
+            {
+                <span class="text-muted fst-italic">@L.T("None")</span>
+            }
+            else
+            {
+                <pre class="mb-0" style="font-size: 0.85rem;">@Model.NewValues</pre>
+            }
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.UserAgent))
+{
+    <div class="mt-4 pt-3 border-top text-muted small">
+        <strong>@L.T("User Agent"):</strong> @Model.UserAgent
+    </div>
+}

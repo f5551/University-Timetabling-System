@@ -1,0 +1,209 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.RoomUtilizationReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Room Utilization Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Room Utilization Report");
+        ViewData["ReportIcon"] = "bi-door-open";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Room Utilization Report"),
+            ReportCategory = L.T("Resource Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ScopeLabel = Model.IsCumulative ? L.T("All Timetables") : Model.GetTimetableName(Model.TimetableId ?? 0),
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Timetable"), Value = Model.IsCumulative ? L.T("All") : Model.GetTimetableName(Model.TimetableId ?? 0) },
+                new() { Label = L.T("Room Type"), Value = Model.RoomType.HasValue ? Model.RoomType.ToString()! : L.T("All") },
+                new() { Label = L.T("Status"), Value = string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "All" ? L.T("All") : L.T(Model.StatusFilter) }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Rooms"), Value = Model.Items.Count.ToString(), Severity = "primary" },
+                new() { Label = L.T("Used Rooms"), Value = Model.Items.Count(r => r.UsedTimeSlots > 0).ToString(), Severity = "info" },
+                new() { Label = L.T("Avg Utilization"), Value = Model.Items.Any() ? Math.Round(Model.Items.Average(r => r.UtilizationPercentage), 1) + "%" : "0%", Severity = "success" },
+                new() { Label = L.T("Overused"), Value = Model.Items.Count(r => r.Status == "High Usage").ToString(), Severity = "danger" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print border-top border-info border-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Timetable")</label>
+                    <select asp-for="TimetableId" asp-items="Model.Timetables" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All Timetables") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Room Type")</label>
+                    <select asp-for="RoomType" class="form-select form-select-sm">
+                          <option value="">-- @L.T("All Room Types") --</option>
+                          @foreach (var t in UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList())
+                          {
+                              <option value="@((int)t)">@L.T(t.ToString())</option>
+                          }
+                      </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Utilization Status")</label>
+                    <select asp-for="StatusFilter" class="form-select form-select-sm">
+                        <option value="All">@L.T("All")</option>
+                        <option value="Unused">@L.T("Unused")</option>
+                        <option value="Low Usage">@L.T("Low Usage")</option>
+                        <option value="Normal">@L.T("Normal")</option>
+                        <option value="High Usage">@L.T("High Usage")</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-info text-white btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("RoomUtilization")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.TimetableId.HasValue || Model.IsCumulative)
+    {
+        @if (Model.IsCumulative)
+        {
+            <div class="alert alert-warning shadow-sm border-warning border-opacity-50 mb-4 d-flex align-items-center">
+                <i class="bi bi-exclamation-triangle fs-4 me-3"></i>
+                <div>
+                    <strong>@L.T("Scope: All Timetables")</strong><br />
+                    <span class="small">@L.T("This view includes multiple timetables, so utilization may exceed 100%.")</span>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info shadow-sm border-info border-opacity-50 mb-4 d-flex align-items-center no-print">
+                <i class="bi bi-info-circle fs-4 me-3"></i>
+                <div>
+                    <strong>@L.T("Scope: Selected Timetable")</strong><br />
+                    <span class="small">@L.T("Utilization is calculated based on the allowed days and time slots of this specific timetable.")</span>
+                </div>
+            </div>
+        }
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive report-table-wrapper print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle report-table print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Room Code")</span><span class="print-label">@L.T("Code")</span></th>
+                                <th><span class="screen-label">@L.T("Room Name")</span><span class="print-label">@L.T("Room")</span></th>
+                                <th>@L.T("Type")</th>
+                                <th class="text-center"><span class="screen-label">@L.T("Capacity")</span><span class="print-label">@L.T("Cap")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Occupancy (Avg/Max)")</span><span class="print-label">@L.T("Occ")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Scheduled Sessions")</span><span class="print-label">@L.T("Sessions")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Used Time Slots")</span><span class="print-label">@L.T("Slots")</span></th>
+                                <th><span class="screen-label">@L.T("Utilization")</span><span class="print-label">@L.T("Util %")</span></th>
+                                <th>@L.T("Status")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">@L.T("No report data found")</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    string badgeClass = "bg-info text-dark";
+                                    string pgClass = "bg-info";
+                                    if (item.Status == "Unused") { badgeClass = "bg-secondary"; pgClass = "bg-secondary"; }
+                                    else if (item.Status == "Low Usage") { badgeClass = "bg-warning text-dark"; pgClass = "bg-warning"; }
+                                    else if (item.Status == "High Usage") { badgeClass = "bg-danger"; pgClass = "bg-danger"; }
+
+                                    <tr>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">@item.RoomCode</span>
+                                            @if (!item.IsActive)
+                                            {
+                                                <span class="badge bg-danger ms-1" title="@L.T("Room is Inactive")"><i class="bi bi-x-circle"></i></span>
+                                            }
+                                        </td>
+                                        <td class="fw-bold">@item.RoomName</td>
+                                        <td>@item.RoomType</td>
+                                        <td class="text-center fw-bold">@item.Capacity</td>
+                                        <td class="text-center">@item.AverageOccupancy / @item.MaxOccupancy</td>
+                                        <td class="text-center">@item.ScheduledSessions</td>
+                                        <td class="text-center">@item.UsedTimeSlots <span class="text-muted small">/ @item.MaxAvailableSlots</span></td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <span class="me-2 small fw-bold">@item.UtilizationPercentage%</span>
+                                                <div class="progress flex-grow-1 no-print" style="height: 8px;">
+                                                    <div class="progress-bar @pgClass" role="progressbar" style="width: @Math.Min(100, item.UtilizationPercentage)%" aria-valuenow="@item.UtilizationPercentage" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge @badgeClass">@L.T(item.Status)</span>
+                                            @if (!item.IsActive && item.UsedTimeSlots > 0)
+                                            {
+                                                <span class="badge bg-danger mt-1 d-block"><i class="bi bi-exclamation-triangle"></i> @L.T("Used while inactive")</span>
+                                            }
+                                            else if (item.IsActive)
+                                            {
+                                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 mt-1 d-block">@L.T("Active")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 mt-1 d-block">@L.T("Inactive")</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Timetable and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-door-open";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>
+
+<style type="text/css" media="print">
+    @@page {
+        size: A4 landscape;
+        margin: 5mm;
+    }
+    /* Specific Column Widths for Room Utilization */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { width: 25%; font-weight: 500 !important; }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 15%; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { width: 8%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 10%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 10%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(7), .reports-page table.print-report-table td:nth-child(7) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(8), .reports-page table.print-report-table td:nth-child(8) { width: 12%; }
+</style>

@@ -1,0 +1,72 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-calendar-plus"></i></span>
+            @L.T("Creating a Timetable")
+        </h2>
+        <p class="lead text-secondary mb-5">This comprehensive guide explains the exact steps to initialize a new timetable draft, configure its parameters, and prepare it for generation.</p>
+
+        <h4 class="fw-bold mt-4 mb-4 text-dark border-bottom pb-2">@L.T("Workflow")</h4>
+        
+        <!-- Premium HTML Flow Diagram -->
+        <div class="flow-container mb-5 shadow-sm">
+            <div class="flow-node highlight"><i class="bi bi-mortarboard me-2"></i> @L.T("Program")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node highlight"><i class="bi bi-calendar me-2"></i> @L.T("Semester")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node"><i class="bi bi-people me-2"></i> @L.T("Groups")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-warning border-warning bg-warning bg-opacity-10"><i class="bi bi-diagram-3 me-2"></i> @L.T("Lab Split")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-success border-success bg-success bg-opacity-10"><i class="bi bi-shield-check me-2"></i> @L.T("Readiness")</div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-info border-info bg-info bg-opacity-10"><i class="bi bi-cpu me-2"></i> @L.T("Generate")</div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">Select Program & Semester</h6>
+                    <p class="text-secondary small mb-0">Choose the target academic program (e.g., Computer Science) and the specific semester (e.g., Fall 2024). This forms the core context of your timetable.</p>
+                </div>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Select Allowed Days")</h6>
+                    <p class="text-secondary small mb-0">Check the days of the week when classes are permitted to be held. Unchecked days will be completely blocked out by the generator.</p>
+                </div>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Select Time Slots")</h6>
+                    <p class="text-secondary small mb-0">Choose the valid periods (e.g., 08:00 AM - 09:30 AM) for this timetable. Ensure you have enough slots to accommodate the total credit hours.</p>
+                </div>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Select Student Groups")</h6>
+                    <p class="text-secondary small mb-0">Link the correct student groups (batches) for the selected program. The generator uses these groups to avoid overlapping classes for the same students.</p>
+                </div>
+                <div class="step-card border-0 mb-0">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Save Draft")</h6>
+                    <p class="text-secondary small mb-0">Click Save to create the initial draft. You can always edit these parameters later if the timetable remains in the <code>Draft</code> state.</p>
+                </div>
+            </div>
+            <div class="col-md-5 mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/create-timetable/create-timetable-overview.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100" alt="Create Timetable screen example" onclick="openImageModal(this.src, 'Step 1: Select program, semester, and study year.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Step 1"): @L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <div class="alert alert-warning mt-5 d-flex align-items-start border-0 border-start border-warning border-4 rounded shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Critical Setup Notice")</h6>
+                <p class="mb-0 text-dark">Failing to select Student Groups or Time Slots will prevent the generator from placing any sessions. Always double-check your initial parameters before proceeding to the Readiness Check.</p>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-primary rounded-pill px-4" onclick="goToTab('tab-readiness')"><i class="bi bi-shield-check me-2"></i>@L.T("Readiness Check")</button>
+            <button class="btn btn-outline-warning text-dark rounded-pill px-4" onclick="goToTab('tab-lab-split')"><i class="bi bi-diagram-3 me-2"></i>@L.T("Lab Split Guide")</button>
+        </div>
+    </div>
+</div>

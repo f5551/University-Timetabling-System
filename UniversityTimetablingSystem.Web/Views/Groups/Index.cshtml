@@ -1,0 +1,409 @@
+@model EntityReportSummary
+@{
+  ViewData["Title"] = L.T("Student Groups");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+  var programs = (IEnumerable<dynamic>?)ViewBag.Programs ?? Enumerable.Empty<dynamic>();
+  var semesters = (IEnumerable<dynamic>?)ViewBag.Semesters ?? Enumerable.Empty<dynamic>();
+  int PiInt(string k, EntityReportRow r) { return int.TryParse(r.Extras.GetValueOrDefault(k, "0"), out var n) ? n : 0; }
+  var noCourses = Model.Rows.Count(r => r.CoursesCount == 0);
+  var withConflicts = Model.Rows.Count(r => r.ConflictsCount > 0);
+  var avgLoad = Model.Rows.Any() ? (int)Math.Round(Model.Rows.Average(r => PiInt("WeeklyLoad", r))) : 0;
+
+  var q = (string?)ViewBag.Q;
+  var selStatus = (string?)ViewBag.SelectedStatus;
+  var selActive = (string?)ViewBag.SelectedActive;
+  var selProgramId = (int?)ViewBag.SelectedProgramId;
+  var selSemesterId = (int?)ViewBag.SelectedSemesterId;
+  var onlyIssues = (bool)(ViewBag.OnlyIssues ?? false);
+
+  var rows = Model.Rows.AsEnumerable();
+  if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.Code + " " + r.NameEn + " " + r.NameAr + " " + r.SubParentEn).Contains(q, StringComparison.OrdinalIgnoreCase));
+  if (!string.IsNullOrWhiteSpace(selStatus)) rows = rows.Where(r => string.Equals(r.Status, selStatus, StringComparison.OrdinalIgnoreCase));
+  if (selActive == "true") rows = rows.Where(r => r.IsActive);
+  if (selActive == "false") rows = rows.Where(r => !r.IsActive);
+  if (onlyIssues) rows = rows.Where(r => r.IssuesCount > 0 || r.ConflictsCount > 0);
+  if (selProgramId.HasValue && selProgramId.Value > 0)
+  {
+      var p = programs.FirstOrDefault(x => (int)x.Id == selProgramId.Value);
+      if (p != null) { string nameEn = p.NameEn; rows = rows.Where(r => r.SubParentEn != null && r.SubParentEn.Trim().Equals(nameEn.Trim(), StringComparison.OrdinalIgnoreCase)); }
+  }
+  if (selSemesterId.HasValue && selSemesterId.Value > 0)
+  {
+      var s = semesters.FirstOrDefault(x => (int)x.Id == selSemesterId.Value);
+      if (s != null) { string nameEn = s.NameEn; rows = rows.Where(r => string.Equals(r.Extras.GetValueOrDefault("Semester", ""), nameEn.Trim(), StringComparison.OrdinalIgnoreCase)); }
+  }
+  var visible = rows.ToList();
+
+  var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+  var canUnlink = await PermissionService.HasPermissionAsync(currentUserId, "StudentGroups.Unlink");
+}
+<div class="page-header">
+  <div><h1 class="page-title"><i class="bi bi-people text-warning"></i> @L.T("Student Groups")</h1>
+    <div class="page-subtitle">@L.T("Student groups and sections")</div></div>
+  <div>
+    <a asp-action="BulkSetup" class="btn btn-outline-primary me-2">
+      <i class="bi bi-diagram-3"></i> @L.T("Bulk Setup")
+    </a>
+    @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-bs-toggle="modal" data-bs-target="#groupModal" data-form="groupForm">
+      <i class="bi bi-plus-lg"></i> @L.T("Add Group")
+    </button> }
+  </div>
+</div>
+
+<div class="readiness-grid mb-3">
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-people"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Total Groups")</div><div class="kpi-value">@Model.Total</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-warning"><i class="bi bi-journal-x"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("No Courses")</div><div class="kpi-value">@noCourses</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-danger"><i class="bi bi-exclamation-triangle"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("With Conflicts")</div><div class="kpi-value">@withConflicts</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-info"><i class="bi bi-bar-chart-fill"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Avg Weekly Load")</div><div class="kpi-value">@avgLoad h</div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Code, name...")" /></div></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Program")</label>
+        <select class="form-select form-select-sm" name="programId">
+          <option value="">@L.T("All programs")</option>
+          @foreach (var p in programs) { <option value="@p.Id" selected="@(selProgramId == (int)p.Id)">@p.Code</option> }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Semester")</label>
+        <select class="form-select form-select-sm" name="semesterId">
+          <option value="">@L.T("All semesters")</option>
+          @foreach (var s in semesters) { <option value="@s.Id" selected="@(selSemesterId == (int)s.Id)">@s.NameEn</option> }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">@L.T("All status")</option>
+          @foreach (var st in new[] { "Ready", "Has Conflicts", "Incomplete Schedule", "Needs Data", "Inactive" }) {
+            <option value="@st" selected="@(string.Equals(selStatus, st, StringComparison.OrdinalIgnoreCase))">@L.T(st)</option>
+          }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1">
+        <label class="form-check d-flex align-items-center small mt-3 ms-1">
+          <input class="form-check-input me-2" type="checkbox" name="onlyIssues" value="true" @(onlyIssues ? "checked" : "") />
+          @L.T("Issues")
+        </label></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive"><table class="table modern-table mb-0 align-middle">
+    <thead><tr>
+      <th style="width:32px"></th><th>@L.T("Group")</th><th>@L.T("Program")</th>
+      <th class="text-center">@L.T("Study Year")</th><th class="text-center">@L.T("Section")</th>
+      <th class="text-center">@L.T("Students")</th><th class="text-center">@L.T("Used/Locked")</th><th class="text-center">@L.T("Courses")</th>
+      <th>@L.T("Status")</th><th class="text-end">@L.T("Actions")</th>
+    </tr></thead>
+    <tbody>
+      @if (!visible.Any()) { <tr><td colspan="10"><div class="empty-state"><div class="empty-icon"><i class="bi bi-people"></i></div><div class="empty-title">@L.T("No student groups match your filters")</div></div></td></tr> }
+      @foreach (var r in visible) {
+        var st = r.Status.Replace(" ", "").ToLower();
+        var sem = r.Extras.GetValueOrDefault("Semester", "");
+        var rawSec = r.Extras.GetValueOrDefault("Section", "")?.ToString() ?? "";
+        var secLabel = rawSec == "1" ? "A" : rawSec == "2" ? "B" : rawSec == "3" ? "C" : rawSec == "4" ? "D" : rawSec == "5" ? "E" : rawSec;
+        var isLocked = r.Extras.GetValueOrDefault("IsLocked", "false") == "true";
+        <tr class="row-main" data-id="@r.Id">
+          <td><button type="button" class="btn btn-sm btn-link p-0 toggle-btn" data-id="@r.Id" data-url="/Groups/DetailsPanel/@r.Id"><i class="bi bi-chevron-down"></i></button></td>
+          <td><div class="college-cell"><div class="college-name">@r.NameEn</div>@if (!string.IsNullOrEmpty(sem)) { <div class="college-name-ar text-muted">@sem</div> }<span class="code-badge"><i class="bi bi-hash"></i>@r.Code</span></div></td>
+          <td><div class="fw-semibold small">@r.SubParentEn</div></td>
+          <td class="text-center">@r.Extras.GetValueOrDefault("StudyYear", "")</td>
+          <td class="text-center"><span class="badge bg-light text-dark border">@secLabel</span></td>
+          <td class="text-center"><strong>@r.Extras.GetValueOrDefault("Size", "0")</strong></td>
+          <td class="text-center">
+              @if(isLocked) { <span class="badge bg-warning text-dark"><i class="bi bi-lock-fill"></i> @L.T("Locked")</span> }
+              else { <span class="badge bg-light text-dark">@L.T("No")</span> }
+          </td>
+          <td class="text-center">@r.CoursesCount</td>
+          <td><span class="badge-status badge-@st">@L.T(r.Status)</span> @if (!r.IsActive) { <span class="badge-status badge-muted ms-1">@L.T("Inactive")</span> }</td>
+          <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@r.Id" data-url="/Groups/DetailsPanel/@r.Id" data-bs-toggle="tooltip" title="@L.T("View")"><i class="bi bi-eye"></i></button>
+            @if(canManage) {
+            <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-id="@r.Id" data-form="groupForm" data-modal="#groupModal" data-get-url="/Groups/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+            <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T(r.IsActive ? "Deactivate" : "Activate") @r.NameEn?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+            @if(canUnlink) {
+            <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Groups/UnlinkInfo/@r.Id" data-confirm-url="/Groups/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+            }
+            @if (r.CanDelete) { <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete") @r.NameEn?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form> }
+            else {
+              <button class="btn btn-sm btn-soft-danger" disabled data-bs-toggle="tooltip" title="@L.T("Has linked data - cannot delete.")"><i class="bi bi-trash"></i></button>
+            }
+          }
+          </td>
+        </tr>
+        <tr class="row-detail d-none" data-id="@r.Id"><td colspan="10" class="p-0"><div class="detail-target"></div></td></tr>
+      }
+    </tbody>
+  </table></div>
+</div>
+
+<div class="modal fade" id="groupModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <form asp-action="Save" method="post" id="groupForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()<input type="hidden" name="Id" />
+      <div class="modal-header">
+        <div><h5 class="modal-title"><i class="bi bi-people text-primary"></i> <span class="lbl-add">@L.T("Add Group")</span><span class="lbl-edit d-none">@L.T("Edit Group")</span></h5>
+          <div class="text-muted small mt-1">@L.T("Define student group / section details.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body bg-light">
+        <!-- Section 1: Academic Scope -->
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <h6 class="card-title text-primary mb-3"><i class="bi bi-mortarboard me-2"></i>@L.T("Academic Scope")</h6>
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label">@L.T("Program") <span class="text-danger">*</span></label>
+                <select class="form-select" name="ProgramId" id="selProgram" required>
+                  <option value="">-- @L.T("Select program") --</option>
+                  @foreach (var p in programs) { <option value="@p.Id" data-code="@p.Code">@p.NameEn (@p.Code)</option> }
+                </select>
+                <div class="invalid-feedback">@L.T("Required.")</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">@L.T("Semester") <span class="text-danger">*</span></label>
+                <select class="form-select" name="SemesterId" id="selSemester" required>
+                  <option value="">-- @L.T("Select semester") --</option>
+                  @foreach (var s in semesters) { <option value="@s.Id" data-name="@s.NameEn">@s.NameEn</option> }
+                </select>
+                <div class="invalid-feedback">@L.T("Required.")</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">@L.T("Study Year / Level") <span class="text-danger">*</span></label>
+                <select class="form-select" name="Year" id="selYear" required>
+                  <option value="1">Year 1</option>
+                  <option value="2">Year 2</option>
+                  <option value="3">Year 3</option>
+                  <option value="4">Year 4</option>
+                </select>
+                <div class="invalid-feedback">@L.T("Required.")</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Group Identity -->
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <h6 class="card-title text-primary mb-3"><i class="bi bi-fingerprint me-2"></i>@L.T("Group Identity")</h6>
+            <div class="row g-3">
+              <div class="col-md-3">
+                <label class="form-label">@L.T("Section") <span class="text-danger">*</span></label>
+                <select class="form-select" name="Section" id="selSection" required>
+                  <option value="1">Section A</option>
+                  <option value="2">Section B</option>
+                  <option value="3">Section C</option>
+                  <option value="4">Section D</option>
+                  <option value="5">Section E</option>
+                </select>
+                <div class="invalid-feedback">@L.T("Required.")</div>
+              </div>
+              <div class="col-md-9">
+                <label class="form-label">@L.T("Code") <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input class="form-control text-uppercase" name="Code" id="inpCode" maxlength="20" required data-uppercase-no-space data-allow-dash placeholder="CS-Y1-A" />
+                  <button type="button" class="btn btn-outline-secondary" id="btnGenCode" title="@L.T("Select program, year, and section first.")"><i class="bi bi-magic"></i> @L.T("Generate")</button>
+                  <div class="invalid-feedback">@L.T("Required.")</div>
+                </div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label">@L.T("Name") <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input class="form-control" name="Name" id="inpName" maxlength="100" required placeholder="CS Year 1 Section A" />
+                  <button type="button" class="btn btn-outline-secondary" id="btnGenName" title="@L.T("Select program, year, and section first.")"><i class="bi bi-magic"></i> @L.T("Generate Name")</button>
+                  <div class="invalid-feedback">@L.T("Required.")</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Capacity & Status -->
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <h6 class="card-title text-primary mb-3"><i class="bi bi-sliders me-2"></i>@L.T("Capacity & Status")</h6>
+            <div class="row g-3 align-items-center">
+              <div class="col-md-12">
+                  <div id="lockedWarning" class="alert alert-warning d-none mb-0 small py-2">
+                      <i class="bi bi-lock-fill"></i> @L.T("This group is used in active timetables. Academic details are locked. Changing Students Count will only affect future timetables; existing timetables will keep their snapshot count.")
+                  </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">@L.T("Students") <span class="text-danger">*</span></label>
+                <input type="number" min="1" max="1000" class="form-control" name="StudentsCount" value="" placeholder="e.g. 50" required data-arabic-digits />
+                <div class="form-text text-muted small">@L.T("Used for room capacity validation and scheduling.")</div>
+                <div class="invalid-feedback">@L.T("Must be greater than 0.")</div>
+              </div>
+              <div class="col-md-6 border-start ps-4">
+                <label class="form-label d-block">@L.T("Status")</label>
+                <div class="form-check form-switch mt-2">
+                  <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked id="chkIsActive" />
+                  <input type="hidden" name="IsActive" value="false" />
+                  <label class="form-check-label" for="chkIsActive">@L.T("Active")</label>
+                </div>
+                <div class="form-text text-muted small mt-1">@L.T("Inactive groups are excluded from new timetable generation.")</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer bg-white border-top-0 pt-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="submit" class="btn btn-primary btn-save px-4"><span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save")</span><span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span></button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+@section Scripts { 
+  <script src="~/js/entity-modal.js" asp-append-version="true"></script> 
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const btnGenCode = document.getElementById('btnGenCode');
+        const btnGenName = document.getElementById('btnGenName');
+        const inpCode = document.getElementById('inpCode');
+        const inpName = document.getElementById('inpName');
+        const selProgram = document.getElementById('selProgram');
+        const selSemester = document.getElementById('selSemester');
+        const selYear = document.getElementById('selYear');
+        const selSection = document.getElementById('selSection');
+
+        const sectionMap = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E' };
+
+        function validateGenerate() {
+            if (!selProgram.value || !selYear.value || !selSection.value) {
+                btnGenCode.disabled = true;
+                btnGenCode.title = '@L.T("Select program, year, and section first.")';
+                btnGenName.disabled = true;
+                btnGenName.title = '@L.T("Select program, year, and section first.")';
+            } else {
+                btnGenCode.disabled = false;
+                btnGenCode.title = '';
+                btnGenName.disabled = false;
+                btnGenName.title = '';
+            }
+        }
+
+        selProgram.addEventListener('change', validateGenerate);
+        selYear.addEventListener('change', validateGenerate);
+        selSection.addEventListener('change', validateGenerate);
+
+        btnGenCode.addEventListener('click', function () {
+            if (btnGenCode.disabled) return;
+            const progOpt = selProgram.options[selProgram.selectedIndex];
+            const pCode = progOpt.getAttribute('data-code') || '';
+            const y = selYear.value;
+            const secLetter = sectionMap[selSection.value] || 'A';
+            
+            // Generate Code: ProgramCode-Y[Year]-SectionLetter (e.g. AI-Y1-A)
+            inpCode.value = `${pCode}-Y${y}-${secLetter}`;
+            
+            if (typeof toastr !== 'undefined') toastr.success('@L.T("Code generated.")');
+        });
+
+        btnGenName.addEventListener('click', function () {
+            if (btnGenName.disabled) return;
+            const progOpt = selProgram.options[selProgram.selectedIndex];
+            
+            let pName = progOpt.text;
+            if (pName.includes('(')) pName = pName.substring(0, pName.lastIndexOf('(')).trim();
+            
+            const y = selYear.value;
+            const secLetter = sectionMap[selSection.value] || 'A';
+            
+            // Generate Name: Bachelor of ... - Year 1 - Section A
+            inpName.value = `${pName} - Year ${y} - Section ${secLetter}`;
+            
+            if (typeof toastr !== 'undefined') toastr.success('@L.T("Name generated.")');
+        });
+
+        validateGenerate();
+        const modalEl = document.getElementById('groupModal');
+        const lockedWarning = document.getElementById('lockedWarning');
+        const btnSave = document.querySelector('#groupForm .btn-save');
+
+        modalEl.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            
+            // Reset locks
+            lockedWarning.classList.add('d-none');
+            selProgram.disabled = false;
+            selSemester.disabled = false;
+            selYear.disabled = false;
+            selSection.disabled = false;
+            inpCode.readOnly = false;
+            btnGenCode.disabled = false;
+
+            if (btn && btn.classList.contains('btn-add-entity')) {
+                // For Add Modal, reset fields
+                selProgram.value = '';
+                selSemester.value = '';
+                selYear.value = '1';
+                selSection.value = '1';
+                inpCode.value = '';
+                inpName.value = '';
+                document.querySelector('input[name="StudentsCount"]').value = '';
+                document.getElementById('chkIsActive').checked = true;
+                validateGenerate();
+                
+                // Remove validation errors if any
+                document.getElementById('groupForm').classList.remove('was-validated');
+            } else {
+                // For Edit Modal, entity-modal.js will fill the values. We just need to wait a moment to run validateGenerate.
+                setTimeout(() => {
+                    validateGenerate();
+                    
+                    // Fetch IsLocked state from API
+                    const entityId = document.querySelector('#groupForm input[name="Id"]').value;
+                    if(entityId) {
+                        fetch(`/Groups/Get/${entityId}`)
+                            .then(r => r.json())
+                            .then(data => {
+                                if(data.isLocked) {
+                                    lockedWarning.classList.remove('d-none');
+                                    selProgram.disabled = true;
+                                    selSemester.disabled = true;
+                                    selYear.disabled = true;
+                                    selSection.disabled = true;
+                                    inpCode.readOnly = true;
+                                    btnGenCode.disabled = true;
+                                }
+                            });
+                    }
+                }, 150);
+            }
+        });
+
+        // Add hidden inputs on submit for disabled select fields
+        document.getElementById('groupForm').addEventListener('submit', function() {
+            if(selProgram.disabled) {
+                this.appendChild(new Option('', selProgram.value, true, true)).name = 'ProgramId';
+                this.appendChild(new Option('', selSemester.value, true, true)).name = 'SemesterId';
+                this.appendChild(new Option('', selYear.value, true, true)).name = 'Year';
+                this.appendChild(new Option('', selSection.value, true, true)).name = 'Section';
+                
+                const hiddenCode = document.createElement('input');
+                hiddenCode.type = 'hidden';
+                hiddenCode.name = 'Code';
+                hiddenCode.value = inpCode.value;
+                this.appendChild(hiddenCode);
+            }
+        });
+    });
+  </script>
+}
+
+

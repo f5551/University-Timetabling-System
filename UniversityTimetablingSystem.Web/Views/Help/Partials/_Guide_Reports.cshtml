@@ -1,0 +1,64 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-printer"></i></span>
+            @L.T("Reports & Print Reports")
+        </h2>
+        <p class="lead text-secondary mb-5">Extract critical scheduling data, analyze utilization, and print official, formatted timetables tailored for students, instructors, and physical rooms.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Available Reports")</h4>
+                
+                <div class="d-flex flex-column gap-3 mb-5">
+                    <div class="card border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-people-fill text-primary fs-4 me-2"></i>
+                            <h6 class="fw-bold text-dark mb-0">@L.T("Student Group Load")</h6>
+                        </div>
+                        <p class="text-secondary small mb-0 ms-4">Shows all sessions for a specific student cohort, including their exact Lab Split sub-sessions. Ideal for distribution to class representatives.</p>
+                    </div>
+                    
+                    <div class="card border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-person-video3 text-success fs-4 me-2"></i>
+                            <h6 class="fw-bold text-dark mb-0">@L.T("Instructor Assignment")</h6>
+                        </div>
+                        <p class="text-secondary small mb-0 ms-4">Detailed schedule for faculty to track their weekly classes, avoid double bookings, and monitor their total teaching hours against limits.</p>
+                    </div>
+                    
+                    <div class="card border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-door-open-fill text-warning fs-4 me-2"></i>
+                            <h6 class="fw-bold text-dark mb-0">@L.T("Room Utilization")</h6>
+                        </div>
+                        <p class="text-secondary small mb-0 ms-4">Displays visually occupied and free slots for physical rooms. Used by administration to optimize campus real estate and identify bottlenecks.</p>
+                    </div>
+                    
+                    <div class="card border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-exclamation-octagon-fill text-danger fs-4 me-2"></i>
+                            <h6 class="fw-bold text-dark mb-0">Unscheduled & Conflicts</h6>
+                        </div>
+                        <p class="text-secondary small mb-0 ms-4">A targeted list of scheduling problems that failed the generator algorithm and desperately need manual intervention.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-5 text-center mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/reports/reports-center.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100 border" alt="Reports Center" onclick="openImageModal(this.src, 'Reports center showing available printable views.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Reports Dashboard"): @L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-4 d-flex align-items-start border-0 border-start border-info border-4 rounded shadow-sm bg-info bg-opacity-10">
+            <i class="bi bi-printer-fill fs-3 text-info me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Print Layout Tip")</h6>
+                <p class="mb-0 text-dark">Printed reports automatically attach the standard University header and context summary. For the best visual results, always ensure you select <strong>@L.T("A4")</strong> and <strong>@L.T("Landscape")</strong> layout in your browser's print dialog window.</p>
+            </div>
+        </div>
+    </div>
+</div>

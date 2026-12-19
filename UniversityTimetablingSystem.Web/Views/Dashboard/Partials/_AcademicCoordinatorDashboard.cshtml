@@ -1,0 +1,162 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model DashboardIndexDto
+@{
+    var s = Model.AcademicCoordinatorSummary!;
+}
+
+<div class="row g-3 mb-4">
+    <!-- Quick Stats -->
+    <div class="col-6 col-md-4">
+        <div class="card kpi-card bg-light border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">@L.T("Draft")</h6>
+                <h3 class="mb-0 text-secondary">@s.DraftTimetables</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card kpi-card bg-light border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">@L.T("Generated")</h6>
+                <h3 class="mb-0 text-primary">@s.GeneratedTimetables</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card kpi-card bg-light border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">@L.T("Ready to Publish")</h6>
+                <h3 class="mb-0 text-success">@s.ReadyToPublish</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white pb-0 border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">@L.T("Operational Overview")</h5>
+                <a href="/Timetables" class="btn btn-sm btn-outline-primary">@L.T("View All")</a>
+            </div>
+            <div class="card-body px-4">
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded border-warning bg-warning bg-opacity-10 d-flex align-items-center">
+                            <i class="bi bi-exclamation-triangle text-warning fs-3 me-3"></i>
+                            <div>
+                                <h4 class="mb-0 text-warning">@s.TimetablesWithConflicts</h4>
+                                <span class="small text-muted">@L.T("Timetables with Conflicts")</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded border-danger bg-danger bg-opacity-10 d-flex align-items-center">
+                            <i class="bi bi-list-check text-danger fs-3 me-3"></i>
+                            <div>
+                                <h4 class="mb-0 text-danger">@s.TotalUnscheduledSessions</h4>
+                                <span class="small text-muted">@L.T("Unscheduled Sessions")</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded bg-light d-flex align-items-center">
+                            <i class="bi bi-diagram-3 text-secondary fs-3 me-3"></i>
+                            <div>
+                                <h4 class="mb-0 text-secondary">@s.LabSplitPlansCount</h4>
+                                <span class="small text-muted">@L.T("Lab Split Plans")</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded bg-light d-flex align-items-center">
+                            <i class="bi bi-door-open text-info fs-3 me-3"></i>
+                            <div>
+                                <h4 class="mb-0 text-info">@s.RoomAvailabilityWarnings</h4>
+                                <span class="small text-muted">@L.T("Room Availability Warnings")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-4" />
+
+                <h6 class="fw-bold mb-3"><i class="bi bi-list-task"></i> @L.T("Pending Actions")</h6>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span>@L.T("Timetables needing manual edit")</span>
+                        <span class="badge bg-warning text-dark rounded-pill">@s.TimetablesNeedingManualEdit</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span>@L.T("Timetables ready to submit")</span>
+                        <span class="badge bg-primary rounded-pill">@s.TimetablesReadyToSubmit</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span>@L.T("Timetables needing revision")</span>
+                        <span class="badge bg-danger rounded-pill">@s.TimetablesNeedingRevision</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Activities -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0">@L.T("Quick Actions")</h5>
+            </div>
+            <div class="card-body px-4">
+                <div class="d-grid gap-2">
+                    @inject UniversityTimetablingSystem.Infrastructure.Services.IPermissionService PermSvc
+                    @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Timetables.Create"))
+                    {
+                        <a href="/Timetables/Create" class="btn btn-primary text-start"><i class="bi bi-plus-circle me-2"></i> @L.T("Create Timetable")</a>
+                    }
+                    <a href="/Timetables" class="btn btn-outline-secondary text-start"><i class="bi bi-calendar-week me-2"></i> @L.T("Open Timetables")</a>
+                    @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Rooms.View"))
+                    {
+                        <a href="/Rooms" class="btn btn-outline-secondary text-start"><i class="bi bi-door-open me-2"></i> @L.T("Room Availability")</a>
+                    }
+                    @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Reports.View"))
+                    {
+                        <a href="/Reports" class="btn btn-outline-secondary text-start"><i class="bi bi-graph-up me-2"></i> @L.T("Reports Center")</a>
+                    }
+                    @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Approvals.ViewMyQueue") || await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Timetables.Approve"))
+                    {
+                        <a href="/Timetables/MyApprovalQueue" class="btn btn-outline-info text-start"><i class="bi bi-inbox me-2"></i> @L.T("My Approval Queue")</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0">@L.T("Recent Activities")</h5>
+            </div>
+            <div class="card-body px-4">
+                @if (Model.RecentActivities.Any())
+                {
+                    <div class="timeline-sm mt-2">
+                        @foreach (var act in Model.RecentActivities)
+                        {
+                            <div class="timeline-sm-item pb-3 position-relative border-start ms-2 ps-3 border-secondary border-opacity-25">
+                                <span class="position-absolute top-0 start-0 translate-middle bg-primary rounded-circle" style="width: 10px; height: 10px; margin-top: 5px;"></span>
+                                <h6 class="mb-1 small fw-bold">@act.Title</h6>
+                                <div class="text-muted smaller mb-1">@act.CreatedAt.ToString("MMM dd HH:mm")</div>
+                                <p class="mb-0 text-muted small text-truncate">@act.Description</p>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted small text-center py-4">@L.T("No recent activities.")</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+
+

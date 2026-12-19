@@ -1,0 +1,59 @@
+# ==========================================
+# .NET / Visual Studio / Rider / VS Code
+# ==========================================
+bin/
+obj/
+out/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.tmp
+*.swp
+TestResults/
+BenchmarkDotNet.Artifacts/
+[Bb]uild[Ll]og.*
+build_output.txt
+
+# ==========================================
+# Secrets, Environment & Local Config
+# ==========================================
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+appsettings.Production.json
+appsettings.Development.json
+**/Properties/launchSettings.json
+
+# ==========================================
+# Databases & Backups
+# ==========================================
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.mdf
+*.ldf
+*.bak
+*.bacpac
+Database/dbcopy/
+
+# ==========================================
+# OS & Package Caches
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+node_modules/
+__pycache__/
+*.pyc
+packages/
+*.nupkg

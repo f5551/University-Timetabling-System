@@ -1,0 +1,205 @@
+@model EntityReportRow
+@inject UniversityTimetablingSystem.Application.Interfaces.IInstructorAssignmentService AssignmentService
+
+@{
+    var officialCourses = await AssignmentService.GetOfficialAssignedCoursesAsync(Model.Id);
+    var selectedCourses = await AssignmentService.GetInstructorCourseSelectionsAsync(Model.Id);
+    var scheduledCourses = await AssignmentService.GetScheduledCoursesAsync(Model.Id);
+    var loadSummary = await AssignmentService.GetInstructorLoadSummaryAsync(Model.Id);
+}
+
+<div class="p-3 bg-white border border-top-0 rounded-bottom">
+    <div class="row g-3">
+        <div class="col-12">
+            <h5 class="mb-1 text-primary fw-bold">@Model.NameEn <small class="text-muted">/ @Model.NameAr</small></h5>
+            <div class="text-muted small">
+                Code: <strong>@Model.Code</strong> · @Model.Extras.GetValueOrDefault("Rank") · @Model.ParentEn · @Model.Extras.GetValueOrDefault("Email")
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card shadow-sm border-0 h-100 bg-light-soft">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Official Assigned Courses")</div>
+                <div class="kpi-value fs-3 fw-bold text-primary">@loadSummary.AssignedCoursesCount</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card shadow-sm border-0 h-100 bg-light-soft">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Weekly Load")</div>
+                <div class="kpi-value fs-3 fw-bold text-success">@loadSummary.WeeklyHours<small class="fs-6 text-muted"> h</small></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card shadow-sm border-0 h-100 bg-light-soft">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Maximum Hours")</div>
+                <div class="kpi-value fs-3 fw-bold text-dark">@loadSummary.MaxHoursPerWeek<small class="fs-6 text-muted"> h</small></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card shadow-sm border-0 h-100 bg-light-soft">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Available Slots")</div>
+                <div class="kpi-value fs-3 fw-bold text-info">@Model.Extras.GetValueOrDefault("AvailableSlots")</div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card border-0 bg-light-soft shadow-sm">
+                <div class="card-body py-2 px-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-secondary text-uppercase">@L.T("Utilization")</span>
+                        @{
+                            var completionPct = loadSummary.MaxHoursPerWeek > 0 ? (int)Math.Round(loadSummary.WeeklyHours * 100.0 / loadSummary.MaxHoursPerWeek) : 0;
+                        }
+                        <span class="small fw-bold text-dark">@completionPct%</span>
+                    </div>
+                    <div class="progress progress-medium" style="height: 10px;">
+                        <div class="progress-bar @(completionPct > 100 ? "bg-danger" : "bg-success")" style="width:@Math.Min(100, completionPct)%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="kpi-card shadow-sm border-0 bg-light-soft h-100">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Conflicts")</div>
+                <div class="kpi-value fs-4 fw-bold @(Model.ConflictsCount > 0 ? "text-danger" : "text-success")">@Model.ConflictsCount</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="kpi-card shadow-sm border-0 bg-light-soft h-100">
+                <div class="kpi-label text-uppercase small fw-bold text-secondary">@L.T("Status")</div>
+                <div class="kpi-value fs-5 fw-bold text-dark mt-1">@L.T(Model.Status)</div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="row g-3">
+                <!-- Official Assigned Courses -->
+                <div class="col-lg-4">
+                    <div class="card h-100 shadow-sm border-0 bg-light-soft">
+                        <div class="card-header bg-white border-bottom-0 py-3">
+                            <h6 class="card-title mb-0 text-primary fw-bold d-flex align-items-center">
+                                <i class="bi bi-patch-check-fill me-2 fs-5"></i> @L.T("Official Assigned Courses")
+                            </h6>
+                        </div>
+                        <div class="card-body p-0">
+                            @if (officialCourses.Any())
+                            {
+                                <div class="list-group list-group-flush">
+                                    @foreach (var c in officialCourses)
+                                    {
+                                        <div class="list-group-item bg-transparent border-light py-2 px-3">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-semibold text-dark small">@c.Code - @(L.IsRtl() ? c.NameAr : c.NameEn)</span>
+                                                <span class="badge bg-soft-primary text-primary small">@L.T(c.Type.ToString())</span>
+                                            </div>
+                                            <div class="text-muted small mt-1">@L.T("Year") @c.StudyYear · @c.SessionsPerWeek @L.T("Sessions")</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="p-4 text-center text-muted small">
+                                    <i class="bi bi-info-circle d-block fs-4 mb-2 text-secondary"></i>
+                                    @L.T("No courses have been officially assigned yet.")
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Course Preferences -->
+                <div class="col-lg-4">
+                    <div class="card h-100 shadow-sm border-0 bg-light-soft">
+                        <div class="card-header bg-white border-bottom-0 py-3">
+                            <h6 class="card-title mb-0 text-warning fw-bold d-flex align-items-center">
+                                <i class="bi bi-heart-fill me-2 fs-5"></i> @L.T("Course Preferences")
+                            </h6>
+                        </div>
+                        <div class="card-body p-0">
+                            @if (selectedCourses.Any())
+                            {
+                                <div class="list-group list-group-flush">
+                                    @foreach (var c in selectedCourses)
+                                    {
+                                        <div class="list-group-item bg-transparent border-light py-2 px-3">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-semibold text-dark small">@c.Code - @(L.IsRtl() ? c.NameAr : c.NameEn)</span>
+                                                <span class="badge bg-soft-warning text-warning small">@L.T(c.Type.ToString())</span>
+                                            </div>
+                                            <div class="text-muted small mt-1">@L.T("Year") @c.StudyYear · @c.SessionsPerWeek @L.T("Sessions")</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="p-4 text-center text-muted small">
+                                    <i class="bi bi-info-circle d-block fs-4 mb-2 text-secondary"></i>
+                                    @L.T("No courses selected yet.")
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scheduled Sessions -->
+                <div class="col-lg-4">
+                    <div class="card h-100 shadow-sm border-0 bg-light-soft">
+                        <div class="card-header bg-white border-bottom-0 py-3">
+                            <h6 class="card-title mb-0 text-success fw-bold d-flex align-items-center">
+                                <i class="bi bi-calendar-event-fill me-2 fs-5"></i> @L.T("Scheduled Sessions")
+                            </h6>
+                        </div>
+                        <div class="card-body p-0">
+                            @if (scheduledCourses.Any())
+                            {
+                                <div class="list-group list-group-flush">
+                                    @foreach (var c in scheduledCourses)
+                                    {
+                                        <div class="list-group-item bg-transparent border-light py-2 px-3">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-semibold text-dark small">@c.Code - @(L.IsRtl() ? c.NameAr : c.NameEn)</span>
+                                                <span class="badge bg-soft-success text-success small">@L.T(c.Type.ToString())</span>
+                                            </div>
+                                            <div class="text-muted small mt-1">@L.T("Year") @c.StudyYear · @c.SessionsPerWeek @L.T("Sessions")</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="p-4 text-center text-muted small">
+                                    <i class="bi bi-calendar-x d-block fs-4 mb-2 text-secondary"></i>
+                                    @L.T("No scheduled sessions found.")
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card border-0 bg-light-soft shadow-sm">
+                <div class="card-header bg-white border-bottom-0 py-3 fw-bold small text-uppercase text-secondary">@L.T("Issues")</div>
+                <div class="card-body pt-0">
+                    @if (!Model.Issues.Any())
+                    {
+                        <div class="text-success"><i class="bi bi-check-circle-fill me-1"></i> @L.T("Instructor is ready.")</div>
+                    }
+                    else
+                    {
+                        <ul class="mb-0 text-danger ps-3">
+                            @foreach (var i in Model.Issues)
+                            {
+                                <li>@L.T(i)</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

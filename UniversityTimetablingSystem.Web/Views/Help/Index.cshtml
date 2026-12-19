@@ -1,0 +1,507 @@
+@{
+    ViewData["Title"] = L.T("Help Center");
+}
+
+<!-- Premium Hero Section -->
+<div class="help-hero mb-5">
+    <div class="help-hero-content">
+        <h1 class="help-hero-title">
+            <i class="bi bi-patch-question me-2 opacity-75"></i>@L.T("HelpCenter")
+        </h1>
+        <p class="help-hero-subtitle">
+            @L.T("HelpCenterSubtitle")
+        </p>
+        <div class="help-search-box shadow-lg">
+            <i class="bi bi-search fs-5 text-white-50 ms-2 me-2"></i>
+            <input type="text" id="globalHelpSearch" placeholder="@L.T("SearchHelpTopics")" onkeyup="filterAllHelp()">
+        </div>
+        <div class="help-quick-links">
+            <a href="#" class="help-quick-link" onclick="document.getElementById('tab-quick-start').click(); return false;">@L.T("QuickStart")</a>
+            <a href="#" class="help-quick-link" onclick="document.getElementById('tab-create-timetable').click(); return false;">@L.T("CreateTimetable")</a>
+            <a href="#" class="help-quick-link" onclick="document.getElementById('tab-approval').click(); return false;">@L.T("ApprovalWorkflow")</a>
+            <a href="#" class="help-quick-link" onclick="document.getElementById('tab-manual-edit').click(); return false;">@L.T("ManualEdit")</a>
+            <a href="#" class="help-quick-link" onclick="document.getElementById('tab-reports').click(); return false;">@L.T("Reports")</a>
+        </div>
+    </div>
+    <!-- Decorative Visual -->
+    <i class="bi bi-shield-check help-hero-visual"></i>
+</div>
+
+<div class="container-fluid mb-5 px-xl-5">
+
+    <div class="alert alert-warning d-none shadow-sm rounded-4 border-0 mb-4 help-alert slide-in" id="noResultsAlert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-search fs-3 me-3 text-warning"></i>
+            <div>
+                <h5 class="alert-heading mb-1 fw-bold">@L.T("No help results found")</h5>
+                <p class="mb-0 text-muted">Try adjusting your search keywords or browsing the categories below.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-5" id="helpContainer">
+        <!-- Sidebar Navigation (Vertical Pills) -->
+        <div class="col-md-4 col-lg-3">
+            <div class="help-sidebar-wrapper sticky-top" style="top: 90px; z-index: 10;">
+                <div class="nav flex-column nav-pills help-nav p-3 rounded-4 shadow-sm bg-white border border-light" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                    
+                    <div class="nav-section-title">@L.T("Getting Started")</div>
+                    <button class="nav-link active" id="tab-quick-start" data-bs-toggle="pill" data-bs-target="#pane-quick-start" type="button" role="tab"><i class="bi bi-rocket-takeoff"></i><span>@L.T("Quick Start")</span></button>
+                    <button class="nav-link" id="tab-faq" data-bs-toggle="pill" data-bs-target="#pane-faq" type="button" role="tab"><i class="bi bi-chat-square-dots"></i><span>@L.T("Frequently Asked Questions")</span></button>
+                    
+                    <div class="nav-section-title mt-3">@L.T("Core Workflows")</div>
+                    <button class="nav-link" id="tab-create-timetable" data-bs-toggle="pill" data-bs-target="#pane-create-timetable" type="button" role="tab"><i class="bi bi-calendar-plus"></i><span>@L.T("Creating a Timetable")</span></button>
+                    <button class="nav-link" id="tab-readiness" data-bs-toggle="pill" data-bs-target="#pane-readiness" type="button" role="tab"><i class="bi bi-shield-check"></i><span>@L.T("Readiness Check")</span></button>
+                    <button class="nav-link" id="tab-lab-split" data-bs-toggle="pill" data-bs-target="#pane-lab-split" type="button" role="tab"><i class="bi bi-diagram-3"></i><span>@L.T("Lab Split Guide")</span></button>
+                    <button class="nav-link" id="tab-generate" data-bs-toggle="pill" data-bs-target="#pane-generate" type="button" role="tab"><i class="bi bi-cpu"></i><span>@L.T("Generating Timetables")</span></button>
+                    <button class="nav-link" id="tab-manual-edit" data-bs-toggle="pill" data-bs-target="#pane-manual-edit" type="button" role="tab"><i class="bi bi-pencil-square"></i><span>@L.T("Manual Edit Guide")</span></button>
+                    
+                    <div class="nav-section-title mt-3">@L.T("Approvals")</div>
+                    <button class="nav-link" id="tab-approval" data-bs-toggle="pill" data-bs-target="#pane-approval" type="button" role="tab"><i class="bi bi-check-all"></i><span>@L.T("Approval Workflow")</span></button>
+                    <button class="nav-link" id="tab-my-approval" data-bs-toggle="pill" data-bs-target="#pane-my-approval" type="button" role="tab"><i class="bi bi-inbox"></i><span>@L.T("Notifications & My Approval Queue")</span></button>
+                    
+                    <div class="nav-section-title mt-3">@L.T("Management")</div>
+                    <button class="nav-link" id="tab-rooms" data-bs-toggle="pill" data-bs-target="#pane-rooms" type="button" role="tab"><i class="bi bi-door-open"></i><span>@L.T("Rooms & Room Types")</span></button>
+                    <button class="nav-link" id="tab-reports" data-bs-toggle="pill" data-bs-target="#pane-reports" type="button" role="tab"><i class="bi bi-printer"></i><span>@L.T("Reports & Print Reports")</span></button>
+                    <button class="nav-link" id="tab-users" data-bs-toggle="pill" data-bs-target="#pane-users" type="button" role="tab"><i class="bi bi-people"></i><span>@L.T("Roles & Permissions")</span></button>
+                    <button class="nav-link" id="tab-settings" data-bs-toggle="pill" data-bs-target="#pane-settings" type="button" role="tab"><i class="bi bi-gear"></i><span>@L.T("Settings Center")</span></button>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div class="col-md-8 col-lg-9">
+            <div class="tab-content help-content-wrapper p-1" id="v-pills-tabContent">
+                
+                <div class="tab-pane fade show active help-content-pane" id="pane-quick-start" role="tabpanel">
+                    <partial name="Partials/_HelpQuickStart" />
+                </div>
+                
+                <div class="tab-pane fade help-content-pane" id="pane-faq" role="tabpanel">
+                    <partial name="Partials/_HelpFaq" />
+                </div>
+                
+                <div class="tab-pane fade help-content-pane" id="pane-create-timetable" role="tabpanel">
+                    <partial name="Partials/_Guide_CreateTimetable" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-readiness" role="tabpanel">
+                    <partial name="Partials/_Guide_ReadinessCheck" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-lab-split" role="tabpanel">
+                    <partial name="Partials/_Guide_LabSplit" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-generate" role="tabpanel">
+                    <partial name="Partials/_Guide_GenerateRegenerate" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-manual-edit" role="tabpanel">
+                    <partial name="Partials/_Guide_ManualEdit" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-approval" role="tabpanel">
+                    <partial name="Partials/_Guide_ApprovalWorkflow" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-my-approval" role="tabpanel">
+                    <partial name="Partials/_Guide_MyApprovalQueue" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-rooms" role="tabpanel">
+                    <partial name="Partials/_Guide_Rooms" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-reports" role="tabpanel">
+                    <partial name="Partials/_Guide_Reports" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-users" role="tabpanel">
+                    <partial name="Partials/_Guide_UsersPermissions" />
+                </div>
+
+                <div class="tab-pane fade help-content-pane" id="pane-settings" role="tabpanel">
+                    <partial name="Partials/_Guide_Settings" />
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Premium Image Enlarge Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content bg-transparent border-0">
+      <div class="modal-header border-0 position-absolute top-0 end-0 z-index-2">
+        <button type="button" class="btn-close btn-close-white fs-3 m-3 text-shadow" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center p-0 position-relative">
+        <img src="" id="imageModalSrc" class="img-fluid rounded-4 shadow-lg bg-white" alt="Enlarged view">
+        <div class="position-absolute bottom-0 start-50 translate-middle-x w-100 p-4" style="background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem;">
+            <p id="imageModalCaption" class="text-white mb-0 fw-medium fs-5"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+    <style>
+        /* --- Premium UI Styling --- */
+
+        /* --- New Premium Hero UI --- */
+        .help-hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 24px;
+            padding: 48px 56px;
+            min-height: 260px;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(255,255,255,.18), transparent 28%),
+                linear-gradient(135deg, #10233f 0%, #1f5fd6 55%, #2f80ff 100%);
+            color: #fff;
+            box-shadow: 0 18px 45px rgba(20, 60, 130, .18);
+        }
+
+        .help-hero::after {
+            content: "";
+            position: absolute;
+            inset-inline-end: -80px;
+            top: -80px;
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.12);
+        }
+
+        .help-hero-content {
+            position: relative;
+            z-index: 2;
+            max-width: 760px;
+        }
+
+        .help-hero-title {
+            font-size: clamp(2rem, 4vw, 3.5rem);
+            font-weight: 800;
+            margin-bottom: 12px;
+        }
+
+        .help-hero-subtitle {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            opacity: .88;
+            margin-bottom: 24px;
+        }
+
+        .help-search-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            max-width: 640px;
+            padding: 14px 18px;
+            border-radius: 18px;
+            background: rgba(255,255,255,.16);
+            border: 1px solid rgba(255,255,255,.28);
+            backdrop-filter: blur(10px);
+        }
+
+        .help-search-box input {
+            flex: 1;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .help-search-box input::placeholder {
+            color: rgba(255,255,255,.75);
+        }
+
+        .help-quick-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .help-quick-link {
+            border: 1px solid rgba(255,255,255,.22);
+            background: rgba(255,255,255,.12);
+            color: #fff;
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: .9rem;
+            text-decoration: none;
+            transition: .2s ease;
+        }
+
+        .help-quick-link:hover {
+            background: rgba(255,255,255,.22);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .help-hero-visual {
+            position: absolute;
+            inset-inline-end: 48px;
+            bottom: 36px;
+            font-size: 180px;
+            line-height: 1;
+            opacity: .22;
+        }
+
+        html[dir="rtl"] .help-search-box {
+            direction: rtl;
+        }
+        
+        html[dir="rtl"] .help-hero-title,
+        html[dir="rtl"] .help-hero-subtitle {
+            text-align: right;
+        }
+
+        @@media (max-width: 992px) {
+            .help-hero {
+                padding: 36px 28px;
+                min-height: auto;
+            }
+
+            .help-hero-visual {
+                display: none;
+            }
+        }
+        
+
+
+        /* Sidebar Pills */
+        .nav-section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #94a3b8;
+            font-weight: 700;
+            padding: 0.5rem 1rem;
+            margin-bottom: 0.25rem;
+        }
+        .help-nav .nav-link {
+            display: flex;
+            align-items: center;
+            color: #475569;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            margin-bottom: 0.25rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+        .help-nav .nav-link i {
+            font-size: 1.1rem;
+            margin-right: 0.75rem;
+            color: #64748b;
+            transition: color 0.2s ease;
+        }
+        [dir="rtl"] .help-nav .nav-link i {
+            margin-right: 0;
+            margin-left: 0.75rem;
+        }
+        .help-nav .nav-link:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .help-nav .nav-link.active {
+            background: linear-gradient(to right, #eff6ff, #ffffff);
+            color: #2563eb;
+            border-color: #bfdbfe;
+            box-shadow: inset 3px 0 0 #2563eb;
+            font-weight: 600;
+        }
+        [dir="rtl"] .help-nav .nav-link.active {
+            box-shadow: inset -3px 0 0 #2563eb;
+            background: linear-gradient(to left, #eff6ff, #ffffff);
+        }
+        .help-nav .nav-link.active i {
+            color: #2563eb;
+        }
+
+        /* Content Cards & Animations */
+        .guide-card {
+            border: none;
+            border-radius: 1rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            background-color: #ffffff;
+        }
+        .tab-pane.fade.show {
+            animation: slideUpFade 0.4s ease forwards;
+        }
+        @@keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Step Cards */
+        .step-card {
+            border-left: 4px solid #cbd5e1;
+            padding-left: 1.5rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+        [dir="rtl"] .step-card {
+            border-left: none;
+            border-right: 4px solid #cbd5e1;
+            padding-left: 0;
+            padding-right: 1.5rem;
+        }
+        .step-card::before {
+            content: "";
+            position: absolute;
+            left: -10px;
+            top: 0;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background-color: #cbd5e1;
+            border: 3px solid #fff;
+        }
+        [dir="rtl"] .step-card::before {
+            left: auto;
+            right: -10px;
+        }
+        .step-card:hover {
+            border-color: #3b82f6;
+        }
+        .step-card:hover::before {
+            background-color: #3b82f6;
+        }
+
+        /* Flow Diagrams */
+        .flow-container {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            background: #f8fafc;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border: 1px solid #e2e8f0;
+            gap: 0.5rem;
+        }
+        .flow-node {
+            background: white;
+            border: 1px solid #cbd5e1;
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #334155;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            display: flex;
+            align-items: center;
+        }
+        .flow-node.highlight {
+            border-color: #3b82f6;
+            color: #2563eb;
+            background: #eff6ff;
+        }
+        .flow-arrow {
+            color: #94a3b8;
+            font-size: 1.2rem;
+        }
+        [dir="rtl"] .flow-arrow {
+            transform: scaleX(-1);
+        }
+
+        /* Image Thumbnails */
+        .help-image-thumbnail {
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 0.75rem;
+            overflow: hidden;
+            display: block;
+        }
+        .help-image-thumbnail:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1) !important;
+        }
+        .help-image-thumbnail img {
+            transition: transform 0.5s ease;
+        }
+        .help-image-thumbnail:hover img {
+            transform: scale(1.03);
+        }
+
+        /* Utilities */
+        .tracking-tight { letter-spacing: -0.025em; }
+        .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+    </style>
+    <script>
+        // Modal logic
+        function openImageModal(src, caption) {
+            document.getElementById('imageModalSrc').src = src;
+            document.getElementById('imageModalCaption').innerText = caption || '';
+            var myModal = new bootstrap.Modal(document.getElementById('imageModal'));
+            myModal.show();
+        }
+
+        // Navigation logic for related topics
+        function goToTab(tabId) {
+            var el = document.getElementById(tabId);
+            if(el) {
+                var tab = new bootstrap.Tab(el);
+                tab.show();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // Search logic
+        function filterAllHelp() {
+            var input = document.getElementById("globalHelpSearch").value.toLowerCase();
+            var panes = document.querySelectorAll(".help-content-pane");
+            var navButtons = document.querySelectorAll(".help-nav .nav-link");
+            
+            var hasVisible = false;
+
+            if(input.length < 2) {
+                // reset
+                panes.forEach(p => {
+                    p.style.display = ''; 
+                });
+                navButtons.forEach(btn => btn.parentElement.style.display = '');
+                document.getElementById("noResultsAlert").classList.add("d-none");
+                
+                var activeBtn = document.querySelector(".help-nav .nav-link.active");
+                if(activeBtn) {
+                    var targetId = activeBtn.getAttribute("data-bs-target");
+                    var targetPane = document.querySelector(targetId);
+                    if(targetPane) targetPane.classList.add("show", "active");
+                }
+                return;
+            }
+
+            panes.forEach(pane => {
+                var text = pane.innerText.toLowerCase();
+                var btnId = pane.id.replace("pane-", "tab-");
+                var btn = document.getElementById(btnId);
+
+                if (text.includes(input)) {
+                    pane.classList.add("d-block");
+                    pane.classList.remove("d-none");
+                    if(btn) btn.style.display = '';
+                    hasVisible = true;
+                } else {
+                    pane.classList.remove("d-block");
+                    pane.classList.add("d-none");
+                    if(btn) btn.style.display = 'none';
+                }
+            });
+
+            if (!hasVisible) {
+                document.getElementById("noResultsAlert").classList.remove("d-none");
+            } else {
+                document.getElementById("noResultsAlert").classList.add("d-none");
+            }
+        }
+    </script>
+}

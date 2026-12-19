@@ -1,0 +1,19 @@
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var title = ViewData["ReportTitle"]?.ToString() ?? "";
+    var icon = ViewData["ReportIcon"]?.ToString() ?? "bi-file-earmark-text";
+    var description = ViewData["ReportDescription"]?.ToString();
+}
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <div>
+        <h3 class="fw-bold text-primary mb-0"><i class="bi @icon me-2"></i> @title</h3>
+        @if (!string.IsNullOrEmpty(description))
+        {
+            <p class="text-muted small mb-0 mt-1">@description</p>
+        }
+    </div>
+    <div>
+        <button class="btn btn-outline-secondary me-2" onclick="window.print()"><i class="bi bi-printer"></i> @L.T("Print Report")</button>
+        <a href="@Url.Action("Index")" class="btn btn-outline-primary"><i class="bi bi-arrow-left"></i> @L.T("Back to Reports")</a>
+    </div>
+</div>

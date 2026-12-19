@@ -1,0 +1,24 @@
+@model Semester
+@{ ViewData["Title"] = L.T("Add Semester"); }
+<div class="page-header"><h1 class="page-title">@L.T("Add Semester")</h1></div>
+<div class="card"><div class="card-body">
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+    <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">@L.T("Name (Arabic)")</label><input asp-for="NameAr" class="form-control" /><span asp-validation-for="NameAr" class="text-danger small"></span></div>
+        <div class="col-md-6"><label class="form-label">@L.T("Name (English)")</label><input asp-for="NameEn" class="form-control" /><span asp-validation-for="NameEn" class="text-danger small"></span></div>
+        <div class="col-md-6"><label class="form-label">@L.T("Academic Year")</label><input asp-for="AcademicYear" class="form-control" placeholder="2025/2026" /><span asp-validation-for="AcademicYear" class="text-danger small"></span></div>
+        <div class="col-md-6"><label class="form-label">@L.T("Status")</label>
+            <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<SemesterStatus>()"></select>
+        </div>
+        <div class="col-md-6"><label class="form-label">@L.T("Start Date")</label><input asp-for="StartDate" type="date" lang="en" class="form-control" /></div>
+        <div class="col-md-6"><label class="form-label">@L.T("End Date")</label><input asp-for="EndDate" type="date" lang="en" class="form-control" /><span asp-validation-for="EndDate" class="text-danger small"></span></div>
+        <div class="col-md-6"><div class="form-check mt-4"><input class="form-check-input" type="checkbox" name="setAsCurrent" id="setAsCurrent" /><label class="form-check-label" for="setAsCurrent">@L.T("Set as Current Semester")</label></div></div>
+        <div class="col-md-6"><div class="form-check mt-4"><input class="form-check-input" asp-for="IsActive" /><label class="form-check-label">@L.T("Active")</label></div></div>
+    </div>
+    <div class="mt-4">
+        <button type="submit" class="btn btn-accent">@L.T("Save")</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">@L.T("Cancel")</a>
+    </div>
+</form>
+</div></div>

@@ -1,0 +1,172 @@
+@model UniversityTimetablingSystem.Web.ViewModels.LabSplitPreviewResultVm
+@using UniversityTimetablingSystem.Web.Helpers
+
+
+@if (!Model.Courses.Any())
+{
+    <div class="alert alert-secondary">
+        @L.T("No practical/lab courses found for the selected criteria.")
+    </div>
+}
+else
+{
+    @foreach (var course in Model.Courses)
+    {
+        <div class="card mb-4 border-0 shadow-sm">
+            <div class="card-header bg-white border-primary border-bottom border-3 d-flex justify-content-between align-items-start py-3">
+                <div>
+                    <h5 class="mb-2 text-primary fw-bold">
+                        <i class="bi bi-journal-code me-2"></i> @course.CourseCode - @course.CourseName
+                    </h5>
+                    <div class="d-flex flex-wrap gap-3 text-muted small">
+                        <span><i class="bi bi-person-workspace text-secondary"></i> @L.T("Instructor"): <strong class="text-dark">@(course.PracticalInstructorName ?? L.T("None"))</strong></span>
+                        <span><i class="bi bi-clock-history text-secondary"></i> @L.T("Duration"): <strong class="text-dark">@course.SessionDurationMinutes @L.T("Min")</strong></span>
+                        <span><i class="bi bi-book text-secondary"></i> @L.T("Theory/Tut"): <strong class="text-dark">@(course.TheoryHours + course.TutorialHours) @L.T("hrs")</strong></span>
+                        <span><i class="bi bi-flask text-secondary"></i> @L.T("Practical"): <strong class="text-dark">@course.PracticalHours @L.T("hrs") (@course.PracticalSessionsPerWeek @L.T("sessions"))</strong></span>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 mb-2">@course.SessionType</span>
+                    @if (course.CourseWarnings.Any())
+                    {
+                        <div class="text-danger small" data-bs-toggle="tooltip" data-bs-placement="left" title="@string.Join(" | ", course.CourseWarnings.Select(w => L.T(w)))">
+                            <i class="bi bi-exclamation-triangle-fill"></i> @L.T("Course Alerts")
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="card-body bg-light">
+                <div class="row mb-4 align-items-center bg-white p-3 rounded shadow-sm border mx-0">
+                    <div class="col-md-4 border-end">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1"><i class="bi bi-door-open"></i> @L.T("Suitable Labs")</div>
+                        <h4 class="mb-0 text-dark">@course.SuitableLabsCount <small class="text-muted fs-6 fw-normal">(@(course.RequiredRoomType ?? "Lab"))</small></h4>
+                    </div>
+                    <div class="col-md-4 border-end px-4">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1"><i class="bi bi-arrows-expand"></i> @L.T("Capacity Range")</div>
+                        <h4 class="mb-0 text-dark">@course.MinLabCapacity <span class="text-muted fw-light mx-1">-</span> @course.MaxLabCapacity</h4>
+                    </div>
+                    <div class="col-md-4 px-4">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1"><i class="bi bi-check2-circle"></i> @L.T("Effective Split Cap")</div>
+                        <h4 class="mb-0 text-primary fw-bold">@course.EffectiveLabCapacity <small class="text-muted fs-6 fw-normal">@L.T("students")</small></h4>
+                    </div>
+                </div>
+
+                <div class="table-responsive rounded shadow-sm border bg-white">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light text-secondary">
+                            <tr>
+                                <th class="ps-3">@L.T("Main Group")</th>
+                                <th class="text-center">@L.T("Total")</th>
+                                <th>@L.T("Subgroup")</th>
+                                <th class="text-center">@L.T("Size")</th>
+                                <th>@L.T("Recommended Lab")</th>
+                                <th class="text-center">@L.T("Lab Cap.")</th>
+                                <th class="text-center">@L.T("Waste")</th>
+                                <th class="text-center pe-3">@L.T("Alerts")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var group in course.Groups)
+                            {
+                                if (!group.NeedsSplit)
+                                {
+                                    <tr>
+                                        <td class="fw-bold ps-3">@group.MainGroupName</td>
+                                        <td class="text-center fw-semibold">@group.StudentCount</td>
+                                        <td colspan="6" class="text-success text-center bg-success-subtle bg-opacity-25 pe-3">
+                                            <i class="bi bi-check-circle-fill me-2"></i> @L.T("No split required (Fits in single lab)")
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    var first = true;
+                                    foreach (var sub in group.Subgroups)
+                                    {
+                                        <tr>
+                                            @if (first)
+                                            {
+                                                <td rowspan="@group.SplitCount" class="fw-bold align-middle ps-3 border-end">@group.MainGroupName</td>
+                                                <td rowspan="@group.SplitCount" class="text-center align-middle fw-semibold border-end">@group.StudentCount</td>
+                                                first = false;
+                                            }
+                                            <td><span class="badge bg-secondary-subtle text-secondary border">@sub.SubgroupName</span></td>
+                                            <td class="text-center fw-medium">@sub.StudentCount</td>
+                                            <td>
+                                                @if (sub.RecommendedLabCode != null)
+                                                {
+                                                    <div class="d-flex flex-column">
+                                                        <span class="text-success fw-bold"><i class="bi bi-door-open-fill me-1"></i>@sub.RecommendedRoomName (@sub.RecommendedLabCode)</span>
+                                                        <small class="text-muted" style="font-size:0.75rem;">
+                                                            <i class="bi bi-building"></i> @sub.BuildingName | @L.T("Floor") @sub.FloorName | @sub.RoomType
+                                                        </small>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-danger">@L.T("None")</span>
+                                                }
+                                            </td>
+                                            <td class="text-center text-muted">@(sub.RecommendedLabCapacity > 0 ? sub.RecommendedLabCapacity.ToString() : "-")</td>
+                                            <td class="text-center">
+                                                @if (sub.WastedSeats > 0)
+                                                {
+                                                    <span class="badge @(sub.WastedSeats > 10 ? "bg-warning text-dark" : "bg-light text-warning border border-warning")">
+                                                        @sub.WastedSeats
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-success">-</span>
+                                                }
+                                            </td>
+                                            <td class="text-center pe-3">
+                                                @if (!string.IsNullOrEmpty(sub.Warning))
+                                                {
+                                                    <a tabindex="0" role="button" class="text-decoration-none" data-bs-toggle="popover" data-bs-trigger="click hover" data-bs-placement="left" title="@L.T("Alert Details")" data-bs-content="@L.T(sub.Warning)">
+                                                        <i class="bi bi-exclamation-triangle-fill text-warning fs-5" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.2)';" onmouseout="this.style.transform='scale(1)';"></i>
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Hidden element to hold the button so JS can move it to header -->
+    <div class="d-none">
+        <button type="button" id="btnAdoptLabSplitPlan" 
+                class="btn btn-success fw-bold px-4 shadow-sm" style="border-radius: 8px; background: linear-gradient(135deg, #198754, #146c43); border: none;"
+                data-input-signature="@Model.InputSignature"
+                data-practical-courses="@Model.TotalPracticalCourses"
+                data-groups-split="@Model.GroupsNeedingSplit"
+                data-total-subgroups="@Model.TotalSubgroups"
+                data-total-wasted="@Model.TotalWastedSeats">
+            <i class="bi bi-check2-circle me-1"></i> @L.T("Adopt Lab Split Plan")
+        </button>
+    </div>
+}
+
+<script>
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+      return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+
+    // Initialize popovers
+    var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'))
+    var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
+      return new bootstrap.Popover(popoverTriggerEl)
+    });
+</script>

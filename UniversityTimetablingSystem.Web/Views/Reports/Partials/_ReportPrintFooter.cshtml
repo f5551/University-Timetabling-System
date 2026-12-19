@@ -1,0 +1,16 @@
+﻿@model UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+<div class="report-print-footer mt-5 pt-3">
+    <div>
+        <strong>@(isAr ? "نظام الجدولة الجامعية" : "University Timetabling System")</strong><br />
+        @Model.ReportTitle - @Model.PrintedAt.ToString("yyyy-MM-dd HH:mm")
+    </div>
+    <div class="text-end">
+        <span class="text-muted fst-italic">
+            @(isAr ? "للاستخدام الأكاديمي والإداري فقط." : "For academic administrative use only.")
+        </span>
+    </div>
+</div>

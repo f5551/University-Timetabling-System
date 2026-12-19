@@ -1,0 +1,418 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.PracticalCapacityAuditReportVm
+@{
+    ViewData["Title"] = L.T("Practical Capacity Audit");
+}
+
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">@L.T("Practical Capacity Audit")</h1>
+        <a href="@Url.Action("Index")" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> @L.T("Back to Reports")</a>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">@L.T("Filter Audit Scope")</h6>
+        </div>
+        <div class="card-body">
+            <form method="get">
+                <div class="row">
+                    <div class="col-md-2 mb-3">
+                        <label>@L.T("Semester")</label>
+                        <select asp-for="SemesterId" asp-items="Model.Semesters" class="form-select">
+                            <option value="">-- Select Semester --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label>@L.T("Program (Optional)")</label>
+                        <select asp-for="ProgramId" asp-items="Model.Programs" class="form-select">
+                            <option value="">-- All Programs --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <label>@L.T("Study Year (Optional)")</label>
+                        <select asp-for="StudyYear" asp-items="Model.StudyYears" class="form-select">
+                            <option value="">-- All Years --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <label>@L.T("Scope (Optional)")</label>
+                        <select asp-for="Scope" asp-items="Model.Scopes" class="form-select">
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label>@L.T("Specific Timetable (Optional)")</label>
+                        <select asp-for="TimetableId" asp-items="Model.Timetables" class="form-select">
+                            <option value="">-- Analyze All Matching Timetables --</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">@L.T("Run Audit")</button>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.Audit != null)
+    {
+        var res = Model.Audit;
+
+        <!-- Conclusion Card -->
+        <div class="card shadow mb-4 border-left-@(res.UnscheduledPracticalSessions > 0 ? (res.RemainingPracticalCompatibleSlots < 0 ? "danger" : "warning") : "success")">
+            <div class="card-body">
+                <h4 class="font-weight-bold">@L.T("Conclusion")</h4>
+                <p class="mb-2" style="font-size: 1.1em;">@res.Conclusion</p>
+                
+                @if (res.SuggestedFixes.Any())
+                {
+                    <hr />
+                    <h5 class="font-weight-bold text-muted mt-3">@L.T("Suggested Fixes")</h5>
+                    <ul class="mb-0">
+                        @foreach(var fix in res.SuggestedFixes)
+                        {
+                            <li>@fix</li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Engine Demand & Planning Comparison -->
+            <div class="col-xl-6 col-lg-6 mb-4">
+                <div class="card shadow h-100 mb-4">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-primary">@L.T("Engine Practical Demand")</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="font-weight-bold">@L.T("Engine Practical Demand:")</span>
+                            <span class="badge bg-primary text-white" style="font-size: 1.2em;">@res.EnginePracticalDemand</span>
+                        </div>
+                        <hr />
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Scheduled in Labs:")</span>
+                            <span class="badge bg-success text-white">@res.ScheduledInLabs</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>Scheduled in Studio / ComputerLab:</span>
+                            <span class="badge bg-info text-white">@res.ScheduledInStudioOrComputerLab</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Unscheduled Practical:")</span>
+                            <span class="badge bg-warning text-dark">@res.UnscheduledPracticalSessions</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Scheduled in Invalid Rooms:")</span>
+                            <span class="badge bg-danger text-white">@res.ScheduledInInvalidRooms</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card shadow">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-secondary">@L.T("Planning Comparison")</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Planned Practical Demand:")</span>
+                            <span class="badge bg-secondary text-white">@res.PlannedPracticalDemand</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Engine Practical Demand:")</span>
+                            <span class="badge bg-primary text-white">@res.EnginePracticalDemand</span>
+                        </div>
+                        <hr />
+                        <div class="d-flex justify-content-between align-items-center font-weight-bold">
+                            <span>@L.T("Planned vs Engine Mismatch:")</span>
+                            <span class="badge @(res.PlannedVsEngineMismatch == 0 ? "bg-success" : "bg-danger") text-white">@res.PlannedVsEngineMismatch</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Capacity Info -->
+            <div class="col-xl-6 col-lg-6 mb-4">
+                <div class="card shadow h-100">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-primary">@L.T("Physical Capacity Assessment")</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <strong>@L.T("System Baseline:")</strong> @res.SlotsPerRoom Slots / Room derived from included timetables
+                            @if (res.IsFallbackCapacity)
+                            {
+                                <br />
+                                <span class="text-danger small"><i class="fas fa-exclamation-triangle"></i> Capacity baseline used fallback because timetable allowed days/time slots were missing.</span>
+                            }
+                        </div>
+                        <ul class="list-group list-group-flush mb-3">
+                            <li class="list-group-item d-flex justify-content-between align-items-center p-2">
+                                <span><i class="fas fa-flask text-primary me-2"></i>Lab Capacity (@res.LabRoomsCount rooms)</span>
+                                <span class="badge bg-primary rounded-pill">@res.LabCapacity slots</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center p-2">
+                                <span><i class="fas fa-desktop text-info me-2"></i>ComputerLab Capacity (@res.ComputerLabRoomsCount rooms)</span>
+                                <span class="badge bg-info rounded-pill">@res.ComputerLabCapacity slots</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center p-2">
+                                <span><i class="fas fa-paint-brush text-secondary me-2"></i>Studio Capacity (@res.StudioRoomsCount rooms)</span>
+                                <span class="badge bg-secondary rounded-pill">@res.StudioCapacity slots</span>
+                            </li>
+                        </ul>
+                        <div class="d-flex justify-content-between font-weight-bold text-dark p-2 bg-light border rounded mb-2">
+                            <span>Total Practical-Compatible Capacity:</span>
+                            <span>@res.TotalPracticalCompatibleCapacity slots</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 px-2">
+                            <span>Used Practical-Compatible Slots:</span>
+                            <span>@res.UsedPracticalCompatibleSlots slots</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center px-2">
+                            <span>Remaining Practical-Compatible Slots:</span>
+                            <span>@res.RemainingPracticalCompatibleSlots slots</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Lab-Specific Capacity Assessment -->
+                <div class="card shadow h-100 mt-4 border-left-@(res.LabSpecificShortage > 0 ? "danger" : "success")">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-danger">Lab-Specific Capacity Assessment</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Lab Capacity:")</span>
+                            <span class="badge bg-primary rounded-pill">@res.LabCapacity slots</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Scheduled in Labs:")</span>
+                            <span class="badge bg-success rounded-pill">@res.ScheduledInLabs slots</span>
+                        </div>
+                        <hr />
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Remaining Lab Slots:")</span>
+                            <span class="badge bg-secondary rounded-pill">@res.RemainingLabSlots slots</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>@L.T("Unscheduled requiring Lab:")</span>
+                            <span class="badge bg-warning text-dark rounded-pill">@res.UnscheduledRequiringLab sessions</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-3 p-2 bg-light border rounded font-weight-bold">
+                            <span>Lab-specific shortage:</span>
+                            <span class="text-@(res.LabSpecificShortage > 0 ? "danger" : "success")" style="font-size: 1.1em;">@res.LabSpecificShortage slots</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Unscheduled Breakdown -->
+            <div class="col-12 mb-4">
+                <div class="card shadow">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-warning">Unscheduled Sessions Breakdown (@res.UnscheduledPracticalSessions Total)</h6>
+                    </div>
+                    <div class="card-body row text-center">
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-danger">@res.UnscheduledNoLabAvailable</div>
+                            <small class="text-muted">No Lab Available</small>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-warning">@res.UnscheduledInstructorBusy</div>
+                            <small class="text-muted">Instructor Busy</small>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-warning">@res.UnscheduledGroupBusy</div>
+                            <small class="text-muted">Group/Subgroup Busy</small>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-secondary">@res.UnscheduledNoIntersection</div>
+                            <small class="text-muted">No Intersection</small>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-danger">@res.UnscheduledMissingInstructor</div>
+                            <small class="text-muted">Missing Instructor</small>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <div class="h4 mb-0 font-weight-bold text-muted">@res.UnscheduledOther</div>
+                            <small class="text-muted">Other / Unknown</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if(res.MismatchDetails != null && res.MismatchDetails.Any())
+        {
+            <div class="row">
+                <div class="col-12 mb-4">
+                    <div class="card shadow border-left-warning">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-warning">@L.T("Planned vs Engine Mismatch Details")</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm table-hover align-middle">
+                                    <thead class="table-warning">
+                                        <tr>
+                                            <th>@L.T("Timetable")</th>
+                                            <th>@L.T("Program")</th>
+                                            <th>@L.T("Course")</th>
+                                            <th>@L.T("Group")</th>
+                                            <th>@L.T("Effective Hours")</th>
+                                            <th>@L.T("Subgroups Used")</th>
+                                            <th>@L.T("Planned Demand")</th>
+                                            <th>@L.T("Engine Demand")</th>
+                                            <th>@L.T("Diff")</th>
+                                            <th>@L.T("Possible Cause")</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach(var m in res.MismatchDetails)
+                                        {
+                                            <tr>
+                                                <td>@m.TimetableName</td>
+                                                <td>@m.ProgramName</td>
+                                                <td>@m.CourseCode <br/><small>@m.CourseName</small></td>
+                                                <td>@m.Group</td>
+                                                <td>@m.EffectiveLabHours</td>
+                                                <td>@m.LabSubgroupsUsed</td>
+                                                <td>@m.PlannedSessions</td>
+                                                <td>@m.EngineSessions</td>
+                                                <td class="font-weight-bold @(m.Difference > 0 ? "text-danger" : "text-info")">@m.Difference</td>
+                                                <td class="small">@m.PossibleCause</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if(res.RebalancingOpportunities != null && res.RebalancingOpportunities.Any())
+        {
+            <div class="row">
+                <div class="col-12 mb-4">
+                    <div class="card shadow border-left-info">
+                        <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                            <h6 class="m-0 font-weight-bold text-info">@L.T("Rebalancing Opportunities")</h6>
+                            <span class="badge bg-info text-white">@res.RebalancingOpportunities.Count Opportunities</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-muted mb-3">
+                                <i class="fas fa-info-circle me-1"></i> These sessions are currently scheduled in <strong>@L.T("Lab")</strong> rooms, but their course properties indicate they are <strong>Studio-Compatible</strong>. Moving these sessions to Studio rooms can free up Lab slots to resolve the Lab-specific shortage.
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm table-hover align-middle">
+                                    <thead class="table-info">
+                                        <tr>
+                                            <th>@L.T("Timetable")</th>
+                                            <th>@L.T("Course")</th>
+                                            <th>@L.T("Group")</th>
+                                            <th>Day / Time</th>
+                                            <th>@L.T("Current Room")</th>
+                                            <th>@L.T("Required Room Type")</th>
+                                            <th>@L.T("Is Studio Compatible?")</th>
+                                            <th>@L.T("Suggested Studio Room")</th>
+                                            <th>@L.T("Action")</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach(var op in res.RebalancingOpportunities)
+                                        {
+                                            <tr>
+                                                <td>@op.TimetableName</td>
+                                                <td>@op.CourseCode <br/><small>@op.CourseName</small></td>
+                                                <td>@op.Group</td>
+                                                <td>@op.DayTime</td>
+                                                <td><span class="badge bg-secondary">@op.CurrentRoom (Lab)</span></td>
+                                                <td>@op.RequiredRoomType</td>
+                                                <td class="text-success font-weight-bold"><i class="fas fa-check"></i> Yes</td>
+                                                <td>@op.SuggestedStudioRoom</td>
+                                                <td>
+                                                    <a href="@Url.Action("Details", "Timetables", new { id = op.TimetableId })" class="btn btn-sm btn-outline-info" target="_blank" title="Move to Studio (Manual Edit)">
+                                                        <i class="fas fa-exchange-alt"></i> @L.T("Move")</a>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Drill-down Table -->
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Session Drill-down</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm table-hover align-middle" id="dataTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L.T("Timetable")</th>
+                                <th>@L.T("Program (Yr)")</th>
+                                <th>@L.T("Course")</th>
+                                <th>@L.T("Group")</th>
+                                <th>@L.T("Subgroup")</th>
+                                <th>@L.T("Status")</th>
+                                <th>@L.T("Room")</th>
+                                <th>@L.T("Time")</th>
+                                <th>@L.T("Instructor")</th>
+                                <th>@L.T("Reason (If Unscheduled)")</th>
+                                <th>@L.T("Action")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach(var item in res.DetailedEntries)
+                            {
+                                <tr>
+                                    <td>@item.TimetableName</td>
+                                    <td>@item.ProgramName (@item.StudyYear)</td>
+                                    <td>
+                                        <strong>@item.CourseCode</strong><br />
+                                        <small class="text-muted">@item.CourseName</small>
+                                    </td>
+                                    <td>@item.MainGroup</td>
+                                    <td>@item.LabSubgroup</td>
+                                    <td>
+                                        @if(item.Status.Contains("Scheduled")) {
+                                            <span class="badge bg-success">@item.Status</span>
+                                        } else if(item.Status == "Unscheduled") {
+                                            <span class="badge bg-warning text-dark">@item.Status</span>
+                                        } else {
+                                            <span class="badge bg-danger">@item.Status</span>
+                                        }
+                                    </td>
+                                    <td>@item.RoomName <small class="text-muted">@item.RoomType</small></td>
+                                    <td>@item.Day <br/><small>@item.TimeSlot</small></td>
+                                    <td>@item.Instructor</td>
+                                    <td class="text-danger small">@item.FailureReason</td>
+                                    <td>
+                                        @if(item.TimetableId.HasValue) {
+                                            <a href="@Url.Action("Details", "Timetables", new { id = item.TimetableId })" class="btn btn-sm btn-outline-primary" target="_blank" title="Open Timetable"><i class="fas fa-calendar-alt"></i></a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // Table rendered natively with Bootstrap styling (no external jQuery/DataTables dependency required).
+    </script>
+}

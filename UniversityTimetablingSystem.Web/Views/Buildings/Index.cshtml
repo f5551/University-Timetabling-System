@@ -1,0 +1,142 @@
+﻿@model List<Building>
+@{
+    ViewData["Title"] = L.T("Buildings");
+    var counts = ViewBag.RoomsCount as Dictionary<int, int> ?? new();
+    
+    var q = (string?)ViewBag.Q;
+    var selActive = (string?)ViewBag.SelectedActive;
+
+    var rows = Model.AsEnumerable();
+    if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.Code + " " + r.NameEn + " " + r.NameAr).Contains(q, StringComparison.OrdinalIgnoreCase));
+    if (selActive == "true") rows = rows.Where(r => r.IsActive);
+    if (selActive == "false") rows = rows.Where(r => !r.IsActive);
+    var visible = rows.ToList();
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-buildings text-warning"></i> @L.T("Buildings")</h1>
+        <div class="page-subtitle">@L.T("Campus buildings used by rooms.")</div>
+    </div>
+    <button type="button" class="btn btn-accent btn-add-entity" data-form="bldgForm" data-bs-toggle="modal" data-bs-target="#bldgModal">
+        <i class="bi bi-plus-lg"></i> @L.T("Add Building")
+    </button>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Code, name...")" /></div></div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table modern-table mb-0">
+            <thead><tr><th style="width:100px">@L.T("Code")</th><th>@L.T("Name")</th><th>@L.T("Floors")</th><th>@L.T("Rooms")</th><th>@L.T("Location")</th><th>@L.T("Active")</th><th class="text-end">@L.T("Actions")</th></tr></thead>
+            <tbody>
+            @if (!visible.Any())
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4"><div class="empty-state"><div class="empty-icon"><i class="bi bi-buildings"></i></div><div class="empty-title">@L.T("No buildings match your filters")</div></div></td></tr>
+            }
+            @foreach (var b in visible)
+            {
+                var rooms = counts.TryGetValue(b.Id, out var n) ? n : 0;
+                <tr>
+                    <td><span class="code-badge">@b.Code</span></td>
+                    <td>
+                        <div class="fw-semibold">@b.NameEn</div>
+                        <div class="text-muted small" dir="rtl">@b.NameAr</div>
+                    </td>
+                    <td>@b.FloorsCount</td>
+                    <td>@rooms</td>
+                    <td>@b.Location</td>
+                    <td>@(b.IsActive ? Html.Raw($"<span class='badge-status badge-ready'>{@L.T("Active")}</span>") : Html.Raw($"<span class='badge-status badge-inactive'>{@L.T("Inactive")}</span>"))</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-form="bldgForm" data-modal="#bldgModal" data-get-url="/Buildings/Get/@b.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+                        <form asp-action="ToggleActive" asp-route-id="@b.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(b.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+                        @if (rooms == 0)
+                        {
+                            <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete this building?")');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-soft-danger" disabled data-bs-toggle="tooltip" title="@L.T("Has linked rooms -- deactivate instead.")"><i class="bi bi-trash"></i></button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ============== Building Modal ============== -->
+<div class="modal fade" id="bldgModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form asp-action="Save" method="post" id="bldgForm" class="entity-form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id" />
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title"><i class="bi bi-buildings"></i> <span class="lbl-add">@L.T("Add Building")</span><span class="lbl-edit d-none">@L.T("Edit Building")</span></h5>
+            <div class="text-muted small">@L.T("Buildings are referenced by rooms during scheduling.")</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-3"><label class="form-label">@L.T("Code") <span class="text-danger">*</span></label>
+              <input class="form-control text-uppercase" name="Code" maxlength="20" placeholder="A, B, C, ENG-1" data-uppercase-no-space data-allow-dash required />
+              <div class="invalid-feedback">@L.T("Code is required (uppercase, no spaces).")</div></div>
+            <div class="col-md-5"><label class="form-label">@L.T("English Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="NameEn" maxlength="150" placeholder="Building A" required />
+              <div class="invalid-feedback">@L.T("English name is required.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="NameAr" maxlength="150" dir="rtl" placeholder="ظ…ط¨ظ†ظ‰ ط£" required />
+              <div class="invalid-feedback">@L.T("Arabic name is required.")</div></div>
+            <div class="col-md-3"><label class="form-label">@L.T("Floors Count") <span class="text-danger">*</span></label>
+              <input class="form-control" type="number" name="FloorsCount" min="1" max="100" data-arabic-digits required />
+              <div class="invalid-feedback">@L.T("Floors Count must be greater than 0.")</div></div>
+            <div class="col-md-6"><label class="form-label">@L.T("Location")</label>
+              <input class="form-control" name="Location" maxlength="200" placeholder="Main Campus" /></div>
+            <div class="col-md-3"><label class="form-label d-block">@L.T("Active")</label>
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                <input type="hidden" name="IsActive" value="false" />
+                <label class="form-check-label">@L.T("Active")</label>
+              </div></div>
+            <div class="col-md-12"><label class="form-label">@L.T("Description")</label>
+              <textarea class="form-control" name="Description" rows="2" maxlength="500"></textarea></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="submit" class="btn btn-accent btn-save">
+            <span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save Building")</span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+}
+
+

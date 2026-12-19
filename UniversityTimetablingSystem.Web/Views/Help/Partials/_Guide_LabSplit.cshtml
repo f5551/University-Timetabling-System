@@ -1,0 +1,80 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-warning d-flex align-items-center">
+            <span class="bg-warning text-dark rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-diagram-3"></i></span>
+            @L.T("Lab Split Guide")
+        </h2>
+        <p class="lead text-secondary mb-5">Lab Split is a powerful automated feature that intelligently divides large student groups into smaller, manageable subgroups exclusively for practical sessions.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("How it works")</h4>
+                <p class="text-secondary lh-lg mb-4">When a course is defined with <strong>@L.T("Practical")</strong> hours, the main theoretical student group is usually too large to physically fit in a single Lab room. The system calculates the total number of students and finds the most suitable Lab rooms based on their defined capacity, then mathematically splits the group.</p>
+                
+                <div class="card bg-light border-0 rounded-4 shadow-sm mb-5 overflow-hidden">
+                    <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
+                        <h6 class="fw-bold text-dark mb-0"><i class="bi bi-calculator me-2 text-primary"></i> @L.T("Example Scenario")</h6>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                            <span class="text-secondary fw-medium">@L.T("Main Group:")</span>
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary fs-6 px-3 py-2">AI-Y1S1-A (90 students)</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                            <span class="text-secondary fw-medium">@L.T("Lab Capacity:")</span>
+                            <span class="badge bg-primary bg-opacity-10 text-primary fs-6 px-3 py-2">@L.T("30 students per lab")</span>
+                        </div>
+                        <div class="mt-4 p-3 bg-white rounded border border-success border-start border-4">
+                            <h6 class="fw-bold text-success mb-2"><i class="bi bi-check-circle-fill me-2"></i> @L.T("Split Result:")</h6>
+                            <ul class="list-unstyled mb-0 ms-4">
+                                <li class="mb-1 fw-medium text-dark"><i class="bi bi-arrow-return-right me-2 text-muted"></i>AI-Y1S1-A-P1 (30 students)</li>
+                                <li class="mb-1 fw-medium text-dark"><i class="bi bi-arrow-return-right me-2 text-muted"></i>AI-Y1S1-A-P2 (30 students)</li>
+                                <li class="mb-0 fw-medium text-dark"><i class="bi bi-arrow-return-right me-2 text-muted"></i>AI-Y1S1-A-P3 (30 students)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Steps to Apply")</h4>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Open Timetable Draft")</h6>
+                    <p class="text-secondary small mb-0">Navigate to the timetables list and open the draft you want to configure.</p>
+                </div>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Trigger Lab Split")</h6>
+                    <p class="text-secondary small mb-0">Click the <strong class="text-primary">@L.T("Lab Split")</strong> button located in the top action bar.</p>
+                </div>
+                <div class="step-card">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Review the Preview")</h6>
+                    <p class="text-secondary small mb-0">A modal will appear showing the proposed mathematical split for every practical course in the timetable.</p>
+                </div>
+                <div class="step-card border-0 mb-0">
+                    <h6 class="fw-bold text-dark mb-1">@L.T("Adopt Plan")</h6>
+                    <p class="text-secondary small mb-0">If the proposed split looks accurate, click <strong class="text-success">@L.T("Adopt Plan")</strong> to lock the subgroups into the database.</p>
+                </div>
+            </div>
+            
+            <div class="col-md-5 text-center mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/lab-split/lab-split-preview.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100 border" alt="Lab Split Preview Window" onclick="openImageModal(this.src, 'Lab Split preview showing the subgroups generated.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Step 3"): @L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <div class="alert alert-warning mt-5 d-flex align-items-start border-0 border-start border-warning border-4 rounded shadow-sm bg-warning bg-opacity-10">
+            <i class="bi bi-exclamation-circle-fill fs-3 text-warning me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Important Note")</h6>
+                <p class="mb-0 text-dark">If you add new courses to the program or modify the size of the student groups <strong>@L.T("after")</strong> adopting a plan, the Lab Split will be marked as "Outdated". You must run the split again to refresh the subgroups.</p>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-primary rounded-pill px-4" onclick="goToTab('tab-create-timetable')"><i class="bi bi-calendar-plus me-2"></i>@L.T("Creating a Timetable")</button>
+            <button class="btn btn-outline-success rounded-pill px-4" onclick="goToTab('tab-readiness')"><i class="bi bi-shield-check me-2"></i>@L.T("Readiness Check")</button>
+        </div>
+    </div>
+</div>

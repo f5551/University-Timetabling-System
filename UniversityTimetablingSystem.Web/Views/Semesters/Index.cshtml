@@ -1,0 +1,210 @@
+﻿@model List<SemesterReport>
+@{
+    ViewData["Title"] = L.T("Semesters");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+    var stats = (dynamic)ViewBag.Stats;
+    bool hasCurrent = ViewBag.HasCurrent;
+    var q = (string?)ViewBag.Q;
+    var selStatus = (string?)ViewBag.SelectedStatus;
+    var selType = (string?)ViewBag.SelectedType;
+
+    var rows = Model.AsEnumerable();
+    if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.NameEn + " " + r.NameAr + " " + r.AcademicYear).Contains(q, StringComparison.OrdinalIgnoreCase));
+    if (!string.IsNullOrWhiteSpace(selStatus)) rows = rows.Where(r => string.Equals(r.Status, selStatus, StringComparison.OrdinalIgnoreCase));
+    if (!string.IsNullOrWhiteSpace(selType)) rows = rows.Where(r => string.Equals(r.Type, selType, StringComparison.OrdinalIgnoreCase));
+    var visible = rows.ToList();
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-calendar-check text-warning"></i> @L.T("Semesters")</h1>
+        <div class="page-subtitle">@L.T("Semester Management & Scheduling Scope")</div>
+    </div>
+    @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-form="semForm" data-bs-toggle="modal" data-bs-target="#semModal">
+        <i class="bi bi-plus-lg"></i> @L.T("Add Semester")
+    </button> }
+</div>
+
+@if (!hasCurrent)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>@L.T("No current semester selected. Please set one semester as current to enable accurate scheduling reports.")</div>
+    </div>
+}
+
+<div class="readiness-grid mb-3">
+    <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-calendar3"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("Total Semesters")</div><div class="kpi-value">@stats.Total</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-icon-success"><i class="bi bi-star-fill"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("Current")</div><div class="kpi-value" style="font-size:15px">@stats.Current</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-icon-info"><i class="bi bi-hourglass-split"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("Upcoming")</div><div class="kpi-value">@stats.Upcoming</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("Completed")</div><div class="kpi-value">@stats.Completed</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-icon-info"><i class="bi bi-calendar-week"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("With Timetables")</div><div class="kpi-value">@stats.WithTimetables</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-icon-danger"><i class="bi bi-exclamation-triangle"></i></div>
+        <div class="kpi-body"><div class="kpi-label">@L.T("With Issues")</div><div class="kpi-value">@stats.WithIssues</div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Search by name or year...")" /></div></div>
+      <div class="col-md-5"><label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">@L.T("All Status")</option>
+          @foreach (var st in new[] { "Current", "Upcoming", "Completed", "Inactive" }) {
+            <option value="@st" selected="@(string.Equals(selStatus, st, StringComparison.OrdinalIgnoreCase))">@L.T(st)</option>
+          }
+        </select></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table modern-table mb-0" id="semestersTable">
+            <thead>
+                <tr>
+                    <th></th><th>@L.T("Semester")</th><th>@L.T("Year")</th>
+                    <th>@L.T("Start")</th><th>@L.T("End")</th><th>@L.T("Duration")</th>
+                    <th>@L.T("Courses")</th><th>@L.T("Groups")</th><th>@L.T("Timetables")</th>
+                    <th>@L.T("Completion")</th><th>@L.T("Status")</th><th class="text-end">@L.T("Actions")</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (!visible.Any())
+            {
+                <tr><td colspan="13" class="text-center text-muted py-4">
+                  <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-calendar-check"></i></div>
+                    <div class="empty-title">@L.T("No semesters match your filters")</div>
+                    <div class="empty-sub">@L.T("Try clearing filters or add a new semester.")</div>
+                  </div>
+                </td></tr>
+            }
+            @foreach (var s in visible)
+            {
+                <tr class="row-main" data-id="@s.Id" data-status="@s.Status" data-search="@($"{s.NameEn} {s.NameAr} {s.AcademicYear}")">
+                    <td><button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@s.Id" data-url="/Semesters/DetailsPanel/@s.Id"><i class="bi bi-chevron-down"></i></button></td>
+                    <td>
+                        <div class="fw-semibold">@s.NameEn @if(s.IsCurrent){<span class="badge-status badge-current ms-1">@L.T("CURRENT")</span>}</div>
+                        <div class="text-muted small">@s.NameAr</div>
+                    </td>
+                    <td>@s.AcademicYear</td>
+                    <td>@s.StartDate.ToString("yyyy-MM-dd")</td>
+                    <td>@s.EndDate.ToString("yyyy-MM-dd")</td>
+                    <td>@(s.DurationDays / 7) @L.T("wks")</td>
+                    <td>@s.CoursesCount</td>
+                    <td>@s.GroupsCount</td>
+                    <td>@s.TimetablesCount</td>
+                    <td style="min-width:130px">
+                        <div class="progress thin-progress"><div class="progress-bar @(s.CompletionPct >= 90 ? "bg-success" : s.CompletionPct >= 60 ? "bg-warning" : "bg-danger")" style="width:@s.CompletionPct%"></div></div>
+                        <span class="small text-muted">@s.CompletionPct%</span>
+                    </td>
+                    <td>
+                        @{
+                            var cls = s.Status switch { "Current" => "badge-current", "Upcoming" => "badge-upcoming", "Completed" => "badge-completed", _ => "badge-inactive" };
+                        }
+                        <span class="badge-status @cls">@L.T(s.Status)</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if (!s.IsCurrent && s.Status != "Inactive")
+                        {
+                            <form asp-action="SetCurrent" asp-route-id="@s.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Set this semester as Current? Any other current semester will be unset.")');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T("Set as Current")"><i class="bi bi-star"></i></button></form>
+                        }
+                        <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-form="semForm" data-modal="#semModal" data-get-url="/Semesters/Get/@s.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+                        <form asp-action="ToggleActive" asp-route-id="@s.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(s.Status == "Inactive" ? "Activate" : "Deactivate")"><i class="bi bi-power"></i></button></form>
+                        <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete this semester? This action cannot be undone.")');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+                    </td>
+                </tr>
+                <tr class="row-detail d-none" data-id="@s.Id"><td colspan="13" class="p-0"><div class="detail-target"></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ============== Semester Modal ============== -->
+<div class="modal fade" id="semModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form asp-action="Save" method="post" id="semForm" class="entity-form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id" />
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title"><i class="bi bi-calendar-check"></i> <span class="lbl-add">@L.T("Add Semester")</span><span class="lbl-edit d-none">@L.T("Edit Semester")</span></h5>
+            <div class="text-muted small">@L.T("Define an academic semester to scope courses, groups and timetables.")</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-section-head"><i class="bi bi-info-circle"></i><div><div class="fw-semibold">@L.T("Basic Information")</div><div class="text-muted small">@L.T("Name, type and academic year.")</div></div></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="NameAr" maxlength="150" dir="rtl" placeholder="الفصل الأول 2025/2026" required />
+              <div class="invalid-feedback">@L.T("Arabic name is required.")</div></div>
+            <div class="col-md-6"><label class="form-label">@L.T("English Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="NameEn" maxlength="150" placeholder="Fall Semester 2025/2026" required />
+              <div class="invalid-feedback">@L.T("English name is required.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Academic Year") <span class="text-danger">*</span></label>
+              <input class="form-control" name="AcademicYear" data-arabic-digits maxlength="9" placeholder="2025/2026" required />
+              <div class="invalid-feedback">@L.T("Format: YYYY/YYYY.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Status") <span class="text-danger">*</span></label>
+              <select class="form-select" name="Status" required>
+                <option value="0">@L.T("Upcoming")</option><option value="1">@L.T("Current")</option><option value="2">@L.T("Completed")</option><option value="3">@L.T("Inactive")</option>
+              </select></div>
+            <div class="col-md-4"><label class="form-label d-block">@L.T("Active")</label>
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                <input type="hidden" name="IsActive" value="false" />
+                <label class="form-check-label">@L.T("Active")</label>
+              </div></div>
+          </div>
+
+          <div class="form-section-head"><i class="bi bi-calendar-range"></i><div><div class="fw-semibold">@L.T("Date Range")</div><div class="text-muted small">@L.T("Set the semester window.")</div></div></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label">@L.T("Start Date") <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" name="StartDate" lang="en" required /></div>
+            <div class="col-md-6"><label class="form-label">@L.T("End Date") <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" name="EndDate" lang="en" required />
+              <div class="form-text">@L.T("Must be after Start Date.")</div></div>
+          </div>
+
+          <div class="form-section-head"><i class="bi bi-gear"></i><div><div class="fw-semibold">@L.T("Options")</div></div></div>
+          <div class="row g-3">
+            <div class="col-md-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="SetAsCurrent" value="true" />
+                <input type="hidden" name="SetAsCurrent" value="false" />
+                <label class="form-check-label">@L.T("Set as Current Semester")</label>
+                <div class="form-text">@L.T("Only one semester can be the current semester at any time.")</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="submit" class="btn btn-accent btn-save">
+            <span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save Semester")</span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+}
+

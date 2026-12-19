@@ -1,0 +1,67 @@
+PROPRIETARY SOURCE-AVAILABLE LICENSE — ALL RIGHTS RESERVED
+رخصة ملكية فكرية حصرية — جميع الحقوق محفوظة
+
+Copyright (c) 2026 Ebrhim (Project Owner). All Rights Reserved.
+
+================================================================================
+ENGLISH TERMS
+================================================================================
+
+This software, including all source code, algorithms (including the Scheduling
+Engine), database schemas, user interface designs, graphics, documentation, and
+related files in this repository ("the Software"), is the exclusive proprietary
+intellectual property of the Copyright Holder.
+
+1. STRICT PROHIBITION (NO REUSE, COPYING, OR DISTRIBUTION):
+   Without prior explicit written permission from the Copyright Holder, you are
+   STRICTLY PROHIBITED from:
+   - Copying, cloning, or downloading the Software for reuse in any personal,
+     academic, internal, or commercial project;
+   - Modifying, adapting, translating, reverse-engineering, or creating
+     derivative works from the Software or any part of its code or UI design;
+   - Publishing, redistributing, sublicensing, selling, renting, hosting, or
+     deploying the Software (in whole or in part) for yourself or third parties;
+   - Incorporating any portion of the Software into another codebase or product.
+
+2. LIMITED PERMITTED USE (VIEW-ONLY & REPOSITORY IMPROVEMENT ONLY):
+   The source code is made visible on GitHub strictly for VIEW-ONLY inspection.
+   You are granted a limited, revocable, non-transferable permission SOLELY to:
+   - Read and review the repository on GitHub;
+   - Post comments, feedback, and technical reviews;
+   - Open GitHub Issues to report bugs or suggest improvements;
+   - Submit Pull Requests (PRs) containing bug fixes or improvements strictly
+     for the benefit of this repository itself.
+
+   Submitting a Pull Request or suggestion does not grant you any ownership or
+   reuse rights over the Software, and any accepted contribution becomes part
+   of this repository under the Copyright Holder's exclusive ownership.
+
+3. NO WARRANTY:
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED.
+
+================================================================================
+الشروط باللغة العربية
+================================================================================
+
+إن هذا النظام، بما يشمل جميع الشيفرات البرمجية، وخوارزميات محرك الجدولة، ومخططات
+قواعد البيانات، وتصاميم الواجهات، والرسومات، والوثائق المرفقة في هذا المستودع
+("النظام")، هو ملكية فكرية حصرية وكاملة لصاحب الحقوق.
+
+1. المنع التام (حظر النسخ أو الاستخدام أو التوزيع):
+   يُمنع منعاً باتاً دون إذن كتابي مسبق وصريح من مالك النظام القيام بأي مما يلي:
+   - نسخ أو تحميل النظام أو أي جزء من كوده البرمجي بغرض إعادة الاستخدام في أي
+     مشروع شخصي أو أكاديمي أو تجاري؛
+   - تعديل النظام أو تصميمه أو إنشاء أعمال مشتقة منه؛
+   - توزيع أو بيع أو تأجير أو نشر أو استضافة النظام أو أي جزء منه لأي جهة؛
+   - دمج أي جزء من الكود البرمجي أو التصميم داخل نظام أو مشروع آخر.
+
+2. الاستخدام المسموح به حصرياً (للاطلاع والتعليق والإصلاح فقط):
+   الكود متاح على GitHub للاطلاع فقط (View-Only)، ويُسمح للآخرين حصرياً بـ:
+   - تصفح الكود ومراجعته للاطلاع فقط؛
+   - كتابة التعليقات والملاحظات البناءة؛
+   - فتح بلاغات الأخطاء (Issues) أو اقتراح تحسينات؛
+   - تقديم طلبات دمج (Pull Requests) لإصلاح أخطاء أو تحسين هذا المستودع نفسه
+     فقط، دون أي حق في استغلال النظام أو أي جزء منه خارجه.
+
+جميع الحقوق محفوظة © 2026.

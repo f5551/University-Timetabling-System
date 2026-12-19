@@ -1,0 +1,16 @@
+﻿@model List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+<div class="report-filters-section mb-4">
+    <h4>@(isAr ? "الفلاتر المستخدمة" : "Applied Filters")</h4>
+    <div class="filter-pills">
+        @foreach (var filter in Model.Where(f => !string.IsNullOrEmpty(f.Value)))
+        {
+            <div class="filter-pill">
+                <strong>@filter.Label:</strong> <span>@filter.Value</span>
+            </div>
+        }
+    </div>
+</div>

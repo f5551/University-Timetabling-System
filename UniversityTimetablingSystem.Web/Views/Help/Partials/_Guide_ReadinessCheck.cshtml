@@ -1,0 +1,70 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-shield-check"></i></span>
+            @L.T("Readiness Check")
+        </h2>
+        <p class="lead text-secondary mb-5">The Readiness Check acts as a pre-flight inspection for your timetable. It scans your academic data and highlights any missing configurations or conflicts before you run the generator.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Understanding Statuses")</h4>
+                <div class="d-flex flex-column gap-3 mb-5">
+                    <div class="d-flex align-items-center p-3 bg-white border border-success border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-check-circle-fill fs-3 text-success me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Ready")</h6>
+                            <p class="text-secondary small mb-0">The configuration is perfect. The generator has all the required data.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center p-3 bg-white border border-warning border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Warning")</h6>
+                            <p class="text-secondary small mb-0">Minor issues exist (e.g., a missing instructor). Generation will proceed but some sessions may be left unscheduled.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center p-3 bg-white border border-danger border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-x-circle-fill fs-3 text-danger me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Critical (Blocking)")</h6>
+                            <p class="text-secondary small mb-0">Major issues detected (e.g., absolutely no rooms available). You cannot generate the timetable until this is fixed.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Essential Data Checks")</h4>
+                <div class="card border-0 bg-light rounded-4 p-4 mb-4">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-3 d-flex"><i class="bi bi-check2 text-primary fw-bold me-2 fs-5"></i> <span><strong>@L.T("Linked Groups:")</strong> Are student groups successfully assigned to all selected courses?</span></li>
+                        <li class="mb-3 d-flex"><i class="bi bi-check2 text-primary fw-bold me-2 fs-5"></i> <span><strong>@L.T("Room Availability:")</strong> Are there enough active rooms matching the specific <code>Room Type</code> required by the courses?</span></li>
+                        <li class="mb-3 d-flex"><i class="bi bi-check2 text-primary fw-bold me-2 fs-5"></i> <span><strong>@L.T("Capacity:")</strong> Are the assigned rooms physically large enough to hold the student group sizes?</span></li>
+                        <li class="mb-0 d-flex"><i class="bi bi-check2 text-primary fw-bold me-2 fs-5"></i> <span><strong>@L.T("Lab Split Status:")</strong> Have practical groups been split to fit inside the smaller Lab rooms?</span></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="col-md-5 text-center mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/readiness/readiness-check-result.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100 border" alt="Readiness Check Result" onclick="openImageModal(this.src, 'A typical Readiness Check result showing warnings and ready states.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-4 d-flex align-items-start border-0 border-start border-info border-4 rounded shadow-sm bg-info bg-opacity-10">
+            <i class="bi bi-info-circle-fill fs-3 text-info me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Pro Tip")</h6>
+                <p class="mb-0 text-dark">Always run the Readiness Check immediately after adopting a Lab Split plan or changing linked groups. It will catch issues before you waste time generating.</p>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-warning text-dark rounded-pill px-4" onclick="goToTab('tab-lab-split')"><i class="bi bi-diagram-3 me-2"></i>@L.T("Lab Split Guide")</button>
+            <button class="btn btn-outline-primary rounded-pill px-4" onclick="goToTab('tab-generate')"><i class="bi bi-cpu me-2"></i>@L.T("Generating Timetables")</button>
+        </div>
+    </div>
+</div>

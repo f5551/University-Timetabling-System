@@ -1,0 +1,82 @@
+@using UniversityTimetablingSystem.Web.Helpers
+@using UniversityTimetablingSystem.Domain.Enums
+@model (UniversityTimetablingSystem.Web.ViewModels.TimetableSessionVm Session, bool Edit, int TimetableId)
+@{ 
+  var s = Model.Session; 
+  var typeClass = s.SessionType switch { 
+    CourseType.Practical => "type-practical", 
+    CourseType.Theory => "type-theory",
+    _ => "type-theory" 
+  };
+  if (string.IsNullOrEmpty(s.InstructorName)) typeClass = "type-tba";
+  if (s.HasConflict) typeClass = "type-conflict";
+
+  var instructorText = string.IsNullOrEmpty(s.InstructorName) ? L.T("TBA") : s.InstructorName;
+  var roomText = string.IsNullOrEmpty(s.RoomName) ? s.RoomCode : s.RoomName;
+  bool isPractical = s.SessionType == CourseType.Practical;
+}
+<div class="session-block-compact @typeClass @(Model.Edit ? "editable" : "") @(s.IsHighlighted ? "session-highlight" : "")"
+     role="button" tabindex="0"
+     data-id="@s.Id" 
+     data-course="@s.CourseId" 
+     data-coursename="@s.CourseName" 
+     data-coursecode="@s.CourseCode"
+     data-sessiontype="@L.T(s.SessionType.ToString())"
+     data-group="@s.GroupId" 
+     data-groupname="@s.DisplayGroupName"
+     data-maingroupname="@s.MainGroupName"
+     data-instructor="@s.InstructorId"
+     data-instructorname="@instructorText"
+     data-instructorcode="@s.InstructorCode"
+     data-room="@s.RoomId" 
+     data-roomname="@roomText"
+     data-roomcode="@s.RoomCode"
+     data-day="@s.Day" 
+     data-slot="@s.TimeSlotId"
+     data-labsubgroup="@s.TimetableLabSubgroupId"
+     data-duration="@(s.DurationMinutes > 0 ? s.DurationMinutes : 90)" 
+     data-notes="@(s.Notes ?? "")"
+     data-conflictnotes="@s.ConflictNotes"
+     data-can-edit="@(Model.Edit.ToString().ToLower())"
+     data-bs-toggle="modal"
+     data-bs-target="#sessionDetailsModal"
+     title="@s.CourseName (@s.CourseCode)">
+  
+  <div class="d-flex justify-content-between align-items-start mb-1 sbc-header">
+    <div class="d-flex flex-column sbc-course-info" style="min-width: 0; line-height: 1.1;">
+      <span class="sbc-course-code">@s.CourseCode</span>
+      <span class="sbc-course-name text-truncate" title="@s.CourseName">@s.CourseName</span>
+    </div>
+    <span class="sbc-badge ms-1">@L.T(s.SessionType.ToString())</span>
+  </div>
+  
+  <div class="sbc-body">
+    <div class="sbc-group-info text-truncate">
+        @if(isPractical && s.MainGroupName != null) {
+            <span class="fw-semibold">@s.DisplayGroupName</span><span class="sbc-secondary"> / @L.T("Main"): @s.MainGroupName</span>
+        } else {
+            <span class="fw-semibold">@s.DisplayGroupName</span>
+        }
+    </div>
+
+    @if(ViewBag.ShowRoom != false) { 
+        <div class="sbc-meta-row text-truncate" title="@roomText">
+            <span class="sbc-meta-icon"><i class="bi bi-door-closed"></i></span>
+            <span class="sbc-meta-text">@roomText<span class="sbc-secondary"> @(s.RoomName != s.RoomCode ? "· " + s.RoomCode : "")</span></span>
+        </div>
+    }
+    
+    @if(ViewBag.ShowInstructor != false) { 
+        <div class="sbc-meta-row text-truncate" title="@instructorText">
+            <span class="sbc-meta-icon"><i class="bi bi-person"></i></span>
+            <span class="sbc-meta-text">@instructorText<span class="sbc-secondary"> @(!string.IsNullOrEmpty(s.InstructorCode) ? "· " + s.InstructorCode : "")</span></span>
+        </div>
+    }
+    
+    @if(s.HasConflict) {
+        <div class="sbc-meta-row text-danger mt-1" style="font-size: 0.65rem;">
+            <i class="bi bi-exclamation-triangle"></i> <span class="text-truncate" title="@s.ConflictNotes">@s.ConflictNotes</span>
+        </div>
+    }
+  </div>
+</div>

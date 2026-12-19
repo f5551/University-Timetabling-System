@@ -1,0 +1,178 @@
+/* =====================================================================
+   Premium Academic Operations UI — Theme Tokens
+   Design system foundation: colors, typography, radii, shadows, motion
+   Used by: layout.css, components.css, dashboard.css, pages.css
+   ===================================================================== */
+
+:root {
+  /* Brand & primary */
+  --color-primary:        #2563EB;
+  --color-primary-600:    #1D4ED8;
+  --color-primary-700:    #1E40AF;
+  --color-primary-soft:   #EEF4FF;
+
+  /* Navy surfaces */
+  --navy-900:             #071527;
+  --navy-800:             #0B1B33;
+  --navy-700:             #11253F;
+  --navy-600:             #1A3358;
+  --navy-ink:             #0F172A;
+
+  /* Accent gold (used sparingly) */
+  --color-accent:         #F5B301;
+  --color-accent-600:     #D89A00;
+  --color-accent-soft:    #FFF7DB;
+
+  /* State colors */
+  --color-success:        #10B981;
+  --color-success-soft:   #E6F8F1;
+  --color-success-ink:    #056F4D;
+  --color-warning:        #F59E0B;
+  --color-warning-soft:   #FFF4E0;
+  --color-warning-ink:    #92560A;
+  --color-danger:         #EF4444;
+  --color-danger-soft:    #FEECEC;
+  --color-danger-ink:     #9B1C1C;
+  --color-info:           #06B6D4;
+  --color-info-soft:      #E1F8FB;
+  --color-info-ink:       #0E6F7E;
+  --color-violet-soft:    #EEF0FF;
+  --color-violet-ink:     #3F3D8A;
+
+  /* Surfaces */
+  --bg-app:               #F5F7FB;
+  --bg-app-2:             #F0F3F9;
+  --bg-card:              #FFFFFF;
+  --bg-subtle:            #F8FAFC;
+  --bg-muted:             #F1F5F9;
+
+  /* Text */
+  --text-strong:          #0F172A;
+  --text-default:         #1E293B;
+  --text-muted:           #64748B;
+  --text-soft:            #94A3B8;
+  --text-on-navy:         #E2E8F0;
+  --text-on-navy-soft:    #94A6C2;
+
+  /* Borders */
+  --border:               #E2E8F0;
+  --border-soft:          #EDF1F7;
+  --border-strong:        #CBD5E1;
+
+  /* Radius */
+  --radius-xs:            6px;
+  --radius-sm:            8px;
+  --radius-md:            12px;
+  --radius-lg:            16px;
+  --radius-xl:            20px;
+  --radius-pill:          999px;
+
+  /* Shadow (layered, soft) */
+  --shadow-xs:            0 1px 2px rgba(15,23,42,.04);
+  --shadow-sm:            0 2px 4px rgba(15,23,42,.05), 0 1px 2px rgba(15,23,42,.03);
+  --shadow-md:            0 6px 16px -4px rgba(15,23,42,.08), 0 2px 4px rgba(15,23,42,.04);
+  --shadow-lg:            0 18px 40px -12px rgba(15,23,42,.18), 0 4px 8px rgba(15,23,42,.04);
+  --shadow-glow-primary:  0 6px 18px -6px rgba(37,99,235,.55);
+  --shadow-glow-accent:   0 6px 18px -6px rgba(245,179,1,.45);
+
+  /* Motion */
+  --t-fast:               .12s ease;
+  --t-base:               .18s ease;
+  --t-slow:               .28s cubic-bezier(.2,.8,.2,1);
+
+  /* Layout sizes */
+  --sidebar-w:            264px;
+  --sidebar-w-collapsed:  86px;
+  --sidebar-current-width: var(--sidebar-w);
+  --sidebar-transition:    .28s ease;
+  --topbar-h:             58px;
+}
+
+body.sidebar-collapsed {
+  --sidebar-current-width: var(--sidebar-w-collapsed);
+}
+
+  /* UI Hotfix Theme Variables */
+  --sidebar-radius:       24px;
+  --header-radius:        22px;
+  --nav-item-radius:      14px;
+  --soft-shadow:          0 10px 30px rgba(15, 23, 42, 0.06);
+  --header-shadow:        0 8px 24px rgba(15, 23, 42, 0.05);
+
+  --sidebar-item-radius:  16px;
+  
+  --sidebar-active-bg:    #DBEAFE;
+  --sidebar-active-border: #93C5FD;
+  --sidebar-active-color: #0F172A;
+  --sidebar-active-icon-bg: #2563EB;
+  --sidebar-active-icon:  #FFFFFF;
+  --sidebar-active-shadow: 0 8px 20px rgba(37, 99, 235, 0.14);
+  
+  --sidebar-hover-bg:     #EAF3FF;
+  --sidebar-hover-border: #BFDBFE;
+  --sidebar-hover-color:  #1D4ED8;
+  --sidebar-hover-icon-bg: #DBEAFE;
+  --sidebar-hover-icon:   #2563EB;
+  --sidebar-hover-shadow:  0 6px 16px rgba(37, 99, 235, 0.08);
+  
+  --sidebar-muted-color:  #475569;
+  --sidebar-icon-normal:  #64748B;
+  --sidebar-primary:      #2563EB;
+  --sidebar-hover-shift:  3px;
+
+  /* Type */
+  --app-font-family: "Cairo", "Tajawal", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html[dir="rtl"] {
+  --sidebar-hover-shift: -3px;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--app-font-family);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-default);
+  background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02","cv03","cv04","cv11";
+}
+
+button, input, select, textarea {
+  font-family: var(--app-font-family);
+}
+
+a { color: var(--color-primary); text-decoration: none; transition: color var(--t-fast); }
+a:hover { color: var(--color-primary-600); }
+hr { border: 0; border-top: 1px solid var(--border-soft); margin: 18px 0; }
+small { color: var(--text-muted); }
+
+::selection { background: rgba(37,99,235,.18); color: var(--text-strong); }
+
+/* Headings */
+h1,h2,h3,h4,h5,h6 { color: var(--text-strong); font-weight: 700; letter-spacing: -.01em; }
+h1 { font-size: 24px; }
+h2 { font-size: 20px; }
+h3 { font-size: 17px; }
+h4 { font-size: 15px; }
+h5,h6 { font-size: 13px; }
+
+/* Reusable text utilities (in addition to bootstrap) */
+.text-strong { color: var(--text-strong) !important; }
+.text-muted-2 { color: var(--text-soft) !important; }
+.fw-700 { font-weight: 700 !important; }
+.fw-600 { font-weight: 600 !important; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Scrollbar (subtle) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d6dce6; border-radius: 8px; border: 2px solid var(--bg-app); }
+::-webkit-scrollbar-thumb:hover { background: #b9c1d0; }

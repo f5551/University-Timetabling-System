@@ -1,0 +1,638 @@
+@{
+    ViewData["Title"] = L.T("Instructor Dashboard");
+    Layout = "_Layout";
+    var inst = ViewBag.Instructor as UniversityTimetablingSystem.Domain.Entities.Instructor;
+    var status = inst?.ProfileStatus.ToString() ?? "NotEntered";
+    var colleges = ViewBag.Colleges as List<UniversityTimetablingSystem.Domain.Entities.College> ?? new();
+    var semesters = ViewBag.Semesters as List<UniversityTimetablingSystem.Domain.Entities.Semester> ?? new();
+    var slots = ViewBag.TimeSlots as List<UniversityTimetablingSystem.Domain.Entities.TimeSlot> ?? new();
+    var days = Enum.GetValues<UniversityTimetablingSystem.Domain.Enums.DayOfWeekEnum>().Take(6).ToList();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-person-workspace text-primary"></i> @L.T("Welcome"), @inst?.NameEn</h1>
+        <div class="page-subtitle">@L.T("Manage your academic profile and preferences")</div>
+    </div>
+</div>
+
+@if (status == "PendingApproval" || status == "Approved")
+{
+    var sub = ViewBag.Submission as UniversityTimetablingSystem.Domain.Entities.InstructorProfileSubmission;
+    var subColleges = ViewBag.SubColleges as List<UniversityTimetablingSystem.Domain.Entities.College> ?? new();
+    var subSemester = ViewBag.SubSemester as UniversityTimetablingSystem.Domain.Entities.Semester;
+    var subDepts = ViewBag.SubDepartments as List<UniversityTimetablingSystem.Domain.Entities.Department> ?? new();
+    var subProgs = ViewBag.SubPrograms as List<UniversityTimetablingSystem.Domain.Entities.Program> ?? new();
+    var subCourses = ViewBag.SubCourses as List<UniversityTimetablingSystem.Domain.Entities.Course> ?? new();
+    var subProgramYears = ViewBag.SubProgramYears as List<UniversityTimetablingSystem.Web.Controllers.ProgramYearSelectionDto> ?? new();
+    var availList = sub != null && !string.IsNullOrEmpty(sub.AvailabilityJson) ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(sub.AvailabilityJson) : new List<string>();
+    var availHash = new HashSet<string>(availList ?? new List<string>());
+
+    <div class="card @(status == "Approved" ? "border-success" : "border-warning") mb-4">
+        <div class="card-body text-center p-4">
+            @if(status == "Approved") {
+                <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                <h4 class="mt-3">@L.T("Profile Approved")</h4>
+                <p class="text-muted mb-0">@L.T("Your profile preferences have been approved and applied to your schedule.")</p>
+            } else {
+                <i class="bi bi-hourglass-split text-warning" style="font-size: 3rem;"></i>
+                <h4 class="mt-3">@L.T("Profile Under Review")</h4>
+                <p class="text-muted mb-0">@L.T("Your profile data has been submitted and is currently waiting for administrator approval. You will be notified once it is approved.")</p>
+            }
+        </div>
+    </div>
+
+    @if(sub != null) {
+        <h5 class="mb-3">@L.T("Submitted Information")</h5>
+        <div class="row g-4 mb-4">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header bg-white"><h6 class="mb-0"><i class="bi bi-info-circle text-primary"></i> @L.T("Details")</h6></div>
+                    <div class="card-body">
+                        <p><strong>@L.T("Semester"):</strong> @(subSemester != null ? subSemester.NameEn : "--")</p>
+                        <p><strong>@L.T("Selected Colleges"):</strong></p>
+                        <ul class="mb-3">
+                            @foreach(var c in subColleges) { <li>@c.NameEn</li> }
+                        </ul>
+                        <p><strong>@L.T("Selected Departments"):</strong></p>
+                        <ul class="mb-3">
+                            @foreach(var d in subDepts) { <li>@d.NameEn</li> }
+                        </ul>
+                        <hr />
+                        <p><strong>@L.T("Selected Programs & Years"):</strong></p>
+                        <ul class="mb-0 list-unstyled">
+                            @foreach(var p in subProgs) { 
+                                var pSel = subProgramYears.FirstOrDefault(x => x.ProgramId == p.Id);
+                                <li class="mb-2">
+                                    <span class="fw-bold">@p.NameEn</span><br/>
+                                    <small class="text-muted">@L.T("Years"): @(pSel != null && pSel.Years.Any() ? string.Join(", ", pSel.Years) : "None")</small>
+                                </li> 
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card h-100">
+                    <div class="card-header bg-white"><h6 class="mb-0"><i class="bi bi-journal-text text-primary"></i> @L.T("Selected Courses")</h6></div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-flush mb-0">
+                            @foreach(var c in subCourses) {
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <div><span class="fw-bold">@c.Code</span> - @c.NameEn <span class="text-muted small">(@c.NameAr) - @L.T("Year") @c.StudyYear</span></div>
+                                    <span class="badge bg-soft-primary text-primary">@L.T(c.Type.ToString())</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-white"><h6 class="mb-0"><i class="bi bi-calendar-week text-primary"></i> @L.T("Availability")</h6></div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-bordered text-center align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>@L.T("Day \\ Time")</th>
+                                        @foreach(var s in slots) { <th>@s.Name<br/><small class="text-muted">@s.StartTime.ToString(@"hh\:mm")</small></th> }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(var d in days) {
+                                        <tr>
+                                            <td class="fw-bold bg-light">@L.T(d.ToString())</td>
+                                            @foreach(var s in slots) {
+                                                var isAvail = availHash.Contains($"{(int)d}_{s.Id}");
+                                                <td class="@(isAvail ? "bg-success text-white" : "")">
+                                                    @if(isAvail) { <i class="bi bi-check-circle-fill"></i> }
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    @Html.AntiForgeryToken()
+    <div class="card" id="wizardCard">
+        <div class="card-body p-0">
+            <div class="row g-0">
+                <!-- Wizard Sidebar -->
+                <div class="col-md-3 border-end bg-light p-4 d-none d-md-block">
+                    <h5 class="mb-4">@L.T("Profile Setup")</h5>
+                    <div class="wizard-steps">
+                        <div class="step-item active" id="stepIndicator1">
+                            <div class="step-circle">1</div>
+                            <div class="step-text">@L.T("Colleges")</div>
+                        </div>
+                        <div class="step-item" id="stepIndicator2">
+                            <div class="step-circle">2</div>
+                            <div class="step-text">@L.T("Departments")</div>
+                        </div>
+                        <div class="step-item" id="stepIndicator3">
+                            <div class="step-circle">3</div>
+                            <div class="step-text">@L.T("Programs & Years")</div>
+                        </div>
+                        <div class="step-item" id="stepIndicator4">
+                            <div class="step-circle">4</div>
+                            <div class="step-text">@L.T("Courses")</div>
+                        </div>
+                        <div class="step-item" id="stepIndicator5">
+                            <div class="step-circle">5</div>
+                            <div class="step-text">@L.T("Availability")</div>
+                        </div>
+                        <div class="step-item" id="stepIndicator6">
+                            <div class="step-circle">6</div>
+                            <div class="step-text">@L.T("Review")</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wizard Content -->
+                <div class="col-md-9 p-4">
+                    
+                    <div class="mb-4 p-3 bg-white border rounded shadow-sm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <label class="form-label fw-bold text-primary"><i class="bi bi-calendar3"></i> @L.T("Target Semester")</label>
+                                <select id="globalSemesterSelect" class="form-select form-select-lg">
+                                    @foreach(var s in semesters) {
+                                        if (s.IsCurrent) {
+                                            <option value="@s.Id" selected="selected">@s.NameEn (@s.AcademicYear)</option>
+                                        } else {
+                                            <option value="@s.Id">@s.NameEn (@s.AcademicYear)</option>
+                                        }
+                                    }
+                                </select>
+                                <small class="text-muted">@L.T("The semester for which you are providing your availability and preferences.")</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold text-primary"><i class="bi bi-mortarboard"></i> @L.T("Academic Qualification")</label>
+                                <select id="academicQualificationSelect" class="form-select form-select-lg">
+                                    <option value="" disabled selected="@(!inst.AcademicQualification.HasValue ? "selected" : null)">@L.T("Select your qualification")</option>
+                                    <option value="0" selected="@(inst.AcademicQualification == UniversityTimetablingSystem.Domain.Enums.AcademicQualification.Bachelor ? "selected" : null)">@L.T("Bachelor")</option>
+                                    <option value="1" selected="@(inst.AcademicQualification == UniversityTimetablingSystem.Domain.Enums.AcademicQualification.Master ? "selected" : null)">@L.T("Master")</option>
+                                    <option value="2" selected="@(inst.AcademicQualification == UniversityTimetablingSystem.Domain.Enums.AcademicQualification.PhD ? "selected" : null)">@L.T("PhD")</option>
+                                </select>
+                                <small class="text-muted">@L.T("Your current academic qualification.")</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 1: Colleges -->
+                    <div id="stepContent1" class="wizard-step">
+                        <h4>@L.T("Select Colleges")</h4>
+                        <p class="text-muted mb-4">@L.T("Choose the colleges you will be teaching in.")</p>
+                        <div id="collegesContainer" class="list-group mb-3">
+                            @foreach(var c in colleges) {
+                                <label class="list-group-item d-flex gap-3">
+                                    <input class="form-check-input flex-shrink-0 college-checkbox" type="checkbox" value="@c.Id" data-name="@c.NameEn" style="font-size: 1.375em;">
+                                    <span class="pt-1 form-checked-content">
+                                        <strong>@c.NameEn</strong>
+                                        <small class="d-block text-muted">@c.Code</small>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                        <div class="text-end mt-4">
+                            <button type="button" class="btn btn-primary" onclick="nextStep(2)">@L.T("Next") <i class="bi bi-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Departments -->
+                    <div id="stepContent2" class="wizard-step d-none">
+                        <h4>@L.T("Select Departments")</h4>
+                        <p class="text-muted mb-4">@L.T("Choose the departments you will be teaching in based on your selected colleges.")</p>
+                        <div id="departmentsContainer" class="list-group mb-3">
+                            <div class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-soft" onclick="prevStep(1)"><i class="bi bi-chevron-left"></i> @L.T("Back")</button>
+                            <button type="button" class="btn btn-primary" onclick="nextStep(3)">@L.T("Next") <i class="bi bi-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Programs & Years -->
+                    <div id="stepContent3" class="wizard-step d-none">
+                        <h4>@L.T("Select Programs & Study Years")</h4>
+                        <p class="text-muted mb-4">@L.T("Select one or more programs, and for each program, select the study years you wish to teach.")</p>
+                        <div id="programsContainer" class="list-group mb-3">
+                            <div class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-soft" onclick="prevStep(2)"><i class="bi bi-chevron-left"></i> @L.T("Back")</button>
+                            <button type="button" class="btn btn-primary" onclick="nextStep(4)">@L.T("Next") <i class="bi bi-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Courses -->
+                    <div id="stepContent4" class="wizard-step d-none">
+                        <h4>@L.T("Select Courses")</h4>
+                        <p class="text-muted mb-4">@L.T("Select the specific courses you are available to teach based on the programs and years you selected.")</p>
+                        
+                        <!-- Preferred Course Type Filter -->
+                        <div class="mb-3 p-3 bg-light rounded border">
+                            <label class="form-label fw-bold text-primary"><i class="bi bi-filter-circle"></i> @L.T("Preferred Course Type")</label>
+                            <select id="preferredCourseTypeSelect" class="form-select mb-2" onchange="if(selectedData.programYears && selectedData.programYears.length > 0) loadCourses(selectedData.programYears)">
+                                <option value="" selected>@L.T("All (Theory & Practical)")</option>
+                                <option value="0">@L.T("Theory Only")</option>
+                                <option value="1">@L.T("Practical Only")</option>
+                            </select>
+                            <small class="text-muted">@L.T("Filter the courses below based on the type of courses you prefer to teach.")</small>
+                        </div>
+
+                        <div id="coursesContainer" class="list-group mb-3">
+                             <!-- Populated via JS -->
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-soft" onclick="prevStep(3)"><i class="bi bi-chevron-left"></i> @L.T("Back")</button>
+                            <button type="button" class="btn btn-primary" onclick="nextStep(5)">@L.T("Next") <i class="bi bi-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Step 5: Availability -->
+                    <div id="stepContent5" class="wizard-step d-none">
+                        <h4>@L.T("Set Availability")</h4>
+                        <p class="text-muted mb-4">@L.T("Select the days and times you are available to teach.")</p>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-bordered text-center align-middle interactive-table" id="availabilityTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>@L.T("Day \\ Time")</th>
+                                        @foreach(var s in slots) { <th>@s.Name<br/><small class="text-muted">@s.StartTime.ToString(@"hh\:mm")</small></th> }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(var d in days) {
+                                        <tr>
+                                            <td class="fw-bold bg-light">@L.T(d.ToString())</td>
+                                            @foreach(var s in slots) {
+                                                <td class="avail-cell" data-val="@((int)d)_@s.Id" onclick="toggleCell(this)"></td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-soft" onclick="prevStep(4)"><i class="bi bi-chevron-left"></i> @L.T("Back")</button>
+                            <button type="button" class="btn btn-primary" onclick="nextStep(6)">@L.T("Review") <i class="bi bi-check-circle"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Step 6: Review -->
+                    <div id="stepContent6" class="wizard-step d-none">
+                        <h4>@L.T("Review & Submit")</h4>
+                        <p class="text-muted mb-4">@L.T("Please review your selections before submitting.")</p>
+                        
+                        <div class="card bg-light mb-4">
+                            <div class="card-body">
+                                <h6>@L.T("Semester")</h6>
+                                <p id="reviewSemester" class="text-primary fw-bold">--</p>
+
+                                <h6 class="mt-3">@L.T("Colleges")</h6>
+                                <p id="reviewColleges" class="text-primary fw-bold">--</p>
+
+                                <h6 class="mt-3">@L.T("Departments")</h6>
+                                <p id="reviewDepts" class="text-primary fw-bold">--</p>
+                                
+                                <h6 class="mt-3">@L.T("Programs & Years")</h6>
+                                <p id="reviewPrograms" class="text-muted">--</p>
+                                
+                                <h6 class="mt-3">@L.T("Courses")</h6>
+                                <p id="reviewCourses" class="text-muted">--</p>
+                                
+                                <h6 class="mt-3">@L.T("Availability")</h6>
+                                <p id="reviewAvailability" class="text-muted">--</p>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> @L.T("Once submitted, your profile will be reviewed by an administrator.")
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-soft" onclick="prevStep(5)"><i class="bi bi-chevron-left"></i> @L.T("Back")</button>
+                            <button type="button" class="btn btn-success" id="btnSubmit" onclick="submitProfile()">@L.T("Submit Profile") <i class="bi bi-send"></i></button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .wizard-steps { display: flex; flex-direction: column; gap: 1rem; }
+    .step-item { display: flex; align-items: center; gap: 1rem; color: var(--text-muted); transition: all 0.2s; }
+    .step-circle { width: 32px; height: 32px; border-radius: 50%; background: var(--bg-app); border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .step-item.active { color: var(--color-primary); }
+    .step-item.active .step-circle { background: var(--color-primary); color: white; border-color: var(--color-primary); }
+    .step-item.completed .step-circle { background: var(--color-success); color: white; border-color: var(--color-success); }
+    
+    .avail-cell { cursor: pointer; transition: all 0.15s ease-in-out; }
+    .avail-cell:hover { background-color: var(--color-primary-soft); }
+    .avail-cell.selected { background-color: var(--color-primary); position: relative; }
+    .avail-cell.selected::after { content: '\F26A'; font-family: 'bootstrap-icons'; color: white; font-size: 1.2rem; }
+
+    .program-years-container {
+        margin-left: 3rem;
+        margin-top: 0.5rem;
+        padding-left: 1rem;
+        border-left: 2px solid var(--border);
+        display: none;
+    }
+    .list-group-item:has(.prog-checkbox:checked) > .program-years-container {
+        display: block;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        let currentStep = 1;
+        let selectedData = {
+            collegeIds: [],
+            collegeNames: [],
+            departmentIds: [],
+            departmentNames: [],
+            programYears: [], // { programId: 1, years: [1,2], nameEn: '...' }
+            courseIds: [],
+            courseNames: [],
+            availabilityCells: []
+        };
+
+        function toggleCell(cell) {
+            cell.classList.toggle('selected');
+        }
+
+        async function nextStep(step) {
+            // Validation before moving
+            if (step === 2) {
+                const checkedColleges = Array.from(document.querySelectorAll('.college-checkbox:checked'));
+                if (checkedColleges.length === 0) { alert('@L.T("Please select at least one college.")'); return; }
+                selectedData.collegeIds = checkedColleges.map(cb => parseInt(cb.value));
+                selectedData.collegeNames = checkedColleges.map(cb => cb.dataset.name);
+                await loadDepartments(selectedData.collegeIds);
+            }
+            else if (step === 3) {
+                const checkedDepts = Array.from(document.querySelectorAll('.dept-checkbox:checked'));
+                if (checkedDepts.length === 0) { alert('@L.T("Please select at least one department.")'); return; }
+                selectedData.departmentIds = checkedDepts.map(cb => parseInt(cb.value));
+                selectedData.departmentNames = checkedDepts.map(cb => cb.dataset.name);
+                await loadPrograms(selectedData.departmentIds);
+            }
+            else if (step === 4) {
+                const checkedProgs = Array.from(document.querySelectorAll('.prog-checkbox:checked'));
+                if (checkedProgs.length === 0) { alert('@L.T("Please select at least one program.")'); return; }
+                
+                selectedData.programYears = [];
+                let missingYears = false;
+
+                checkedProgs.forEach(cb => {
+                    const pId = parseInt(cb.value);
+                    const pName = cb.dataset.name;
+                    const yearsCheckboxes = Array.from(document.querySelectorAll(`.year-checkbox[data-pid="${pId}"]:checked`));
+                    if(yearsCheckboxes.length === 0) {
+                        missingYears = true;
+                    }
+                    selectedData.programYears.push({
+                        programId: pId,
+                        nameEn: pName,
+                        years: yearsCheckboxes.map(y => parseInt(y.value))
+                    });
+                });
+
+                if (missingYears) { alert('@L.T("Please select at least one study year for each selected program.")'); return; }
+
+                await loadCourses(selectedData.programYears);
+            }
+            else if (step === 5) {
+                const checkedCourses = Array.from(document.querySelectorAll('.course-checkbox:checked'));
+                if (checkedCourses.length === 0) { alert('@L.T("Please select at least one course.")'); return; }
+                selectedData.courseIds = checkedCourses.map(cb => parseInt(cb.value));
+                selectedData.courseNames = checkedCourses.map(cb => cb.dataset.name);
+            }
+            else if (step === 6) {
+                const selectedCells = Array.from(document.querySelectorAll('.avail-cell.selected'));
+                if (selectedCells.length === 0) { alert('@L.T("Please select at least one available time slot.")'); return; }
+                selectedData.availabilityCells = selectedCells.map(c => c.dataset.val);
+                updateReviewPanel();
+            }
+
+            goToStep(step);
+        }
+
+        function prevStep(step) {
+            goToStep(step);
+        }
+
+        function goToStep(step) {
+            document.querySelectorAll('.wizard-step').forEach(el => el.classList.add('d-none'));
+            document.getElementById(`stepContent${step}`).classList.remove('d-none');
+            
+            document.querySelectorAll('.step-item').forEach((el, idx) => {
+                const s = idx + 1;
+                el.classList.remove('active', 'completed');
+                if (s < step) el.classList.add('completed');
+                else if (s === step) el.classList.add('active');
+            });
+            currentStep = step;
+        }
+
+        async function loadDepartments(collegeIds) {
+            const container = document.getElementById('departmentsContainer');
+            container.innerHTML = '<div class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm"></span> Loading...</div>';
+            try {
+                const res = await fetch(`/InstructorDashboard/GetDepartments`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(collegeIds)
+                });
+                if (!res.ok) throw new Error('Failed to load');
+                const depts = await res.json();
+                if (depts.length === 0) {
+                    container.innerHTML = '<div class="alert alert-warning">No departments found in selected colleges.</div>';
+                    return;
+                }
+                container.innerHTML = depts.map(d => `
+                    <label class="list-group-item d-flex gap-3">
+                        <input class="form-check-input flex-shrink-0 dept-checkbox" type="checkbox" value="${Number(d.id)}" data-name="${utsEscapeHtml(d.nameEn)}" style="font-size: 1.375em;">
+                        <span class="pt-1 form-checked-content">
+                            <strong>${utsEscapeHtml(d.nameEn)}</strong>
+                            <small class="d-block text-muted">${utsEscapeHtml(d.code)}</small>
+                        </span>
+                    </label>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="alert alert-danger">Error loading departments.</div>';
+            }
+        }
+
+        async function loadPrograms(deptIds) {
+            const container = document.getElementById('programsContainer');
+            container.innerHTML = '<div class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm"></span> Loading...</div>';
+            try {
+                const res = await fetch(`/InstructorDashboard/GetPrograms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(deptIds)
+                });
+                if (!res.ok) throw new Error('Failed to load');
+                const progs = await res.json();
+                if (progs.length === 0) {
+                    container.innerHTML = '<div class="alert alert-warning">No programs found in selected departments.</div>';
+                    return;
+                }
+                
+                let html = '';
+                progs.forEach(p => {
+                    let yearsHtml = '<div class="d-flex gap-3 mt-2 flex-wrap">';
+                    for(let y=1; y<=p.durationYears; y++){
+                        yearsHtml += `
+                            <div class="form-check">
+                                <input class="form-check-input year-checkbox" type="checkbox" value="${y}" id="y_${p.id}_${y}" data-pid="${p.id}">
+                                <label class="form-check-label" for="y_${p.id}_${y}">Year ${y}</label>
+                            </div>
+                        `;
+                    }
+                    yearsHtml += '</div>';
+
+                    html += `
+                    <div class="list-group-item">
+                        <div class="d-flex gap-3 mb-0 align-items-center">
+                            <input class="form-check-input flex-shrink-0 prog-checkbox" type="checkbox" value="${Number(p.id)}" id="prog_${Number(p.id)}" data-name="${utsEscapeHtml(p.nameEn)}" style="font-size: 1.375em;">
+                            <label class="pt-1 form-checked-content mb-0 w-100" for="prog_${Number(p.id)}" style="cursor: pointer;">
+                                <strong>${utsEscapeHtml(p.nameEn)}</strong>
+                                <small class="d-block text-muted">${utsEscapeHtml(p.code)} - ${Number(p.durationYears) || 0} Years</small>
+                            </label>
+                        </div>
+                        <div class="program-years-container">
+                            <small class="text-muted fw-bold mb-1 d-block">Select Study Years:</small>
+                            ${yearsHtml}
+                        </div>
+                    </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<div class="alert alert-danger">Error loading programs.</div>';
+            }
+        }
+
+        async function loadCourses(programYearsSelections) {
+            const container = document.getElementById('coursesContainer');
+            container.innerHTML = '<div class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>';
+            
+            let prefTypeStr = document.getElementById('preferredCourseTypeSelect').value;
+            let prefType = prefTypeStr ? parseInt(prefTypeStr) : null;
+
+            const payload = {
+                semesterId: parseInt(document.getElementById('globalSemesterSelect').value),
+                selections: programYearsSelections.map(p => ({
+                    programId: p.programId,
+                    years: p.years
+                })),
+                preferredCourseType: prefType
+            };
+
+            try {
+                const res = await fetch(`/InstructorDashboard/GetCourses`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('Failed to load');
+                const courses = await res.json();
+                if (courses.length === 0) {
+                    container.innerHTML = '<div class="alert alert-warning">@L.T("No courses found for the selected programs and years in the chosen semester.")</div>';
+                    return;
+                }
+                container.innerHTML = courses.map(c => {
+                    const typeBadge = c.type === 0 
+                        ? '<span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1"><i class="bi bi-book me-1"></i>@L.T("Theory")</span>' 
+                        : c.type === 1 
+                        ? '<span class="badge bg-success bg-opacity-10 text-success px-2 py-1"><i class="bi bi-pc-display me-1"></i>@L.T("Lab")</span>' 
+                        : '<span class="badge bg-warning bg-opacity-10 text-warning px-2 py-1"><i class="bi bi-diagram-3 me-1"></i>@L.T("Mixed")</span>';
+                        
+                    return `
+                    <label class="list-group-item d-flex gap-3 align-items-center p-3 hover-shadow-sm transition-all border-bottom border-light" style="cursor: pointer;">
+                        <input class="form-check-input flex-shrink-0 course-checkbox mt-0" type="checkbox" value="${Number(c.id)}" data-name="${utsEscapeHtml(c.nameEn)}" style="font-size: 1.5em;">
+                        <div class="d-flex flex-column w-100">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong class="fs-6 text-dark">${utsEscapeHtml(c.nameEn)} <span class="badge bg-light text-dark border ms-2">${utsEscapeHtml(c.code)}</span></strong>
+                                ${typeBadge}
+                            </div>
+                            <div class="text-muted small mb-2" dir="rtl" style="font-family: 'Cairo', sans-serif; font-size: 0.9em;">${utsEscapeHtml(c.nameAr)}</div>
+                            <div class="d-flex align-items-center text-secondary small gap-3 flex-wrap">
+                                <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-calendar-event me-1"></i>@L.T("Sessions/Week"): <span class="fw-bold text-dark">${Number(c.sessionsPerWeek) || 0}</span></div>
+                                <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-book me-1"></i>@L.T("Lecture Hours"): <span class="fw-bold text-dark">${Number(c.lectureHours) || 0}</span></div>
+                                ${c.labHours > 0 ? `<div class="bg-light px-2 py-1 rounded border"><i class="bi bi-pc-display me-1"></i>@L.T("Lab Hours"): <span class="fw-bold text-dark">${Number(c.labHours) || 0}</span></div>` : ''}
+                            </div>
+                        </div>
+                    </label>
+                `}).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="alert alert-danger">@L.T("Error loading courses.")</div>';
+            }
+        }
+
+        function updateReviewPanel() {
+            const semSelect = document.getElementById('globalSemesterSelect');
+            document.getElementById('reviewSemester').textContent = semSelect.options[semSelect.selectedIndex].text;
+            document.getElementById('reviewColleges').innerHTML = selectedData.collegeNames.map(n => `<div>&bull; ${utsEscapeHtml(n)}</div>`).join('');
+            document.getElementById('reviewDepts').innerHTML = selectedData.departmentNames.map(n => `<div>&bull; ${utsEscapeHtml(n)}</div>`).join('');
+            document.getElementById('reviewPrograms').innerHTML = selectedData.programYears.map(p => `<div>&bull; ${utsEscapeHtml(p.nameEn)} <small class="text-muted">(Years: ${utsEscapeHtml((p.years || []).join(', '))})</small></div>`).join('');
+            document.getElementById('reviewCourses').innerHTML = selectedData.courseNames.map(n => `<div>&bull; ${utsEscapeHtml(n)}</div>`).join('');
+            document.getElementById('reviewAvailability').textContent = `${selectedData.availabilityCells.length} time slots selected.`;
+        }
+
+        async function submitProfile() {
+            const btn = document.getElementById('btnSubmit');
+            const qualSelect = document.getElementById('academicQualificationSelect');
+            const qualVal = qualSelect ? qualSelect.value : null;
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Submitting...';
+            
+            const payload = {
+                semesterId: parseInt(document.getElementById('globalSemesterSelect').value),
+                academicQualification: qualVal ? parseInt(qualVal) : null,
+                collegeIds: selectedData.collegeIds,
+                departmentIds: selectedData.departmentIds,
+                programYears: selectedData.programYears.map(p => ({ programId: p.programId, years: p.years })),
+                courseIds: selectedData.courseIds,
+                availabilityCells: selectedData.availabilityCells
+            };
+            
+            try {
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+                const headers = { 'Content-Type': 'application/json' };
+                if (token) headers['RequestVerificationToken'] = token;
+
+                const res = await fetch('/InstructorDashboard/SubmitProfile', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('Failed');
+                
+                window.location.reload();
+            } catch (e) {
+                alert('An error occurred while submitting your profile. Please try again.');
+                btn.disabled = false;
+                btn.innerHTML = 'Submit Profile <i class="bi bi-send"></i>';
+            }
+        }
+    </script>
+}
+

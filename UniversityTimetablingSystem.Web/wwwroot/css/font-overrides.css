@@ -1,0 +1,106 @@
+/* =====================================================================
+   Critical Font Overrides
+   ===================================================================== */
+
+:root {
+    --app-font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --bs-font-sans-serif: var(--app-font-family);
+    --bs-body-font-family: var(--app-font-family);
+}
+
+html,
+body {
+    font-family: var(--app-font-family) !important;
+    font-weight: 400;
+}
+
+/* Force override for elements that usually have their own fonts */
+body,
+.app-layout,
+.app-main,
+.main-content,
+.content-wrapper,
+.page-wrapper,
+.app-header,
+.topbar,
+.navbar,
+.sidebar,
+.app-sidebar,
+.layout-sidebar,
+.sidebar-brand,
+.sidebar-brand-text,
+.sidebar-section-title,
+.sidebar .nav-link,
+.app-sidebar .nav-link,
+.layout-sidebar .nav-link,
+.sidebar .nav-text,
+.sidebar .menu-text,
+.sidebar .link-text,
+.dropdown-menu,
+.dropdown-item,
+.card,
+.card-title,
+.card-body,
+.table,
+.table th,
+.table td,
+.modal,
+.modal-title,
+.modal-body,
+.form-label,
+.form-control,
+.form-select,
+.btn,
+.badge,
+.alert,
+h1, h2, h3, h4, h5, h6,
+p,
+span:not(.bi):not([class^="bi-"]):not([class*=" bi-"]),
+label {
+    font-family: var(--app-font-family) !important;
+}
+
+/* Protect icons from being broken */
+.bi,
+[class^="bi-"],
+[class*=" bi-"],
+.fa,
+.fas,
+.far,
+.fab,
+.fa-solid,
+.fa-regular,
+.fa-brands,
+.material-icons,
+.material-symbols-outlined {
+    font-family: inherit; /* Allow the icon library's !important rule to win, or fallback safely */
+}
+
+/* Normalize letter spacing */
+body,
+.sidebar .nav-link,
+.app-sidebar .nav-link,
+.card,
+.card-title,
+.app-header,
+.topbar,
+.btn,
+.form-control,
+.form-select {
+    letter-spacing: normal !important;
+}
+
+/* Keep letter spacing only for small caps section headers */
+.sidebar-section-title,
+.nav-section {
+    letter-spacing: .08em !important;
+}
+
+/* Ensure Brand text is clean */
+.brand-title,
+.brand-sub,
+.sidebar-logo-text,
+.sidebar-brand-title,
+.sidebar-brand-subtitle {
+    font-family: var(--app-font-family) !important;
+}

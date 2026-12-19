@@ -1,0 +1,487 @@
+@using System.Collections.Generic
+@{
+    ViewData["Title"] = L.T("Settings Center");
+    var dbName = (string?)ViewBag.DbName;
+    var settings = ViewBag.Settings as Dictionary<string, string> ?? new Dictionary<string, string>();
+    var perms = ViewBag.Perms as Dictionary<string, bool> ?? new Dictionary<string, bool>();
+
+    bool HasPerm(string code) => perms.TryGetValue(code, out bool p) && p;
+    bool canManageSystemProfile = HasPerm("Settings.ManageSystemProfile");
+    bool canManageAcademicDefaults = HasPerm("Settings.ManageAcademicDefaults");
+    bool canManageTimetableDefaults = HasPerm("Settings.ManageTimetableDefaults");
+    bool canManageApprovalSettings = HasPerm("Settings.ManageApprovalSettings");
+    bool canManageLabSplitSettings = HasPerm("Settings.ManageLabSplitSettings");
+    bool canManageSecurityAccess = HasPerm("Settings.ManageSecurityAccess");
+    bool canManageMaintenance = HasPerm("Settings.ManageMaintenance");
+    bool canManageAdminShortcuts = HasPerm("Settings.ManageAdministrationShortcuts");
+
+    string GetVal(string k, string def = "") => settings.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v) ? v : def;
+    bool GetBool(string k, bool def = false) => settings.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v) ? (v == "true" || v == "1") : def;
+    
+    var semesters = ViewBag.Semesters as IEnumerable<dynamic>;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-gear-fill text-info"></i> @L.T("Settings Center")</h1>
+        <div class="page-subtitle">@L.T("Manage system configuration, academic defaults, workflow rules, and administration tools.")</div>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        <i class="bi bi-check-circle-fill me-2"></i> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card h-100 bg-light border-0 shadow-sm"><div class="card-body text-center">
+            <div class="fs-6 text-muted mb-1">@L.T("Current Semester")</div>
+            <div class="fs-4 fw-bold text-primary">@ViewBag.CurrentSemesterName</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 bg-light border-0 shadow-sm"><div class="card-body text-center">
+            <div class="fs-6 text-muted mb-1">@L.T("Active Users")</div>
+            <div class="fs-4 fw-bold text-success">@ViewBag.ActiveUsers <span class="fs-6 text-muted">/ @ViewBag.UsersCount</span></div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 bg-light border-0 shadow-sm"><div class="card-body text-center">
+            <div class="fs-6 text-muted mb-1">@L.T("Active Buildings")</div>
+            <div class="fs-4 fw-bold text-warning">@ViewBag.ActiveBuildings <span class="fs-6 text-muted">/ @ViewBag.BuildingsCount</span></div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 bg-light border-0 shadow-sm"><div class="card-body text-center">
+            <div class="fs-6 text-muted mb-1">@L.T("Last Settings Update")</div>
+            <div class="fs-5 fw-bold text-secondary">
+                @(ViewBag.LastSettingsUpdate != null ? ((DateTime)ViewBag.LastSettingsUpdate).ToString("MMM dd, HH:mm") : "Never")
+            </div>
+        </div></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- System Profile -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-display me-2 text-primary"></i> @L.T("System Profile")</h5>
+                @if(canManageSystemProfile) { <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-systemprofile">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("Global system identifiers, language, and localization defaults.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Name"):</span> <strong>@GetVal("System.Name", "University Timetabling System")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Subtitle"):</span> <strong>@GetVal("System.Subtitle", "Academic Operations Portal")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Language"):</span> <strong>@GetVal("System.DefaultLanguage", "EN")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Bilingual UI"):</span> <strong>@(GetBool("System.EnableBilingualUi", true) ? "Enabled" : "Disabled")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Academic Defaults -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-mortarboard me-2 text-success"></i> @L.T("Academic Defaults")</h5>
+                @if(canManageAcademicDefaults) { <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#modal-academicdefaults">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("Default values pre-filled when creating timetables or scheduling.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Default Study Year"):</span> <strong>@GetVal("Academic.DefaultStudyYear", "1")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Working Days"):</span> <strong>@GetVal("Academic.DefaultWorkingDays", "Saturday - Thursday")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timetable Defaults -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-calendar-range me-2 text-warning"></i> @L.T("Timetable Defaults")</h5>
+                @if(canManageTimetableDefaults) { <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modal-timetabledefaults">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("Standard rules for new timetables and automated generation.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Status After Gen"):</span> <span class="badge bg-secondary">@GetVal("Timetable.DefaultStatusAfterGeneration", "Generated")</span></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Max Hours / Day"):</span> <strong>@GetVal("Timetable.DefaultMaxHoursPerGroupPerDay", "6")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Gen Behavior"):</span> <strong>@GetVal("Timetable.DefaultGenerationBehavior", "Save as Generated")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Approval & Publishing -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-check2-all me-2 text-info"></i> @L.T("Approval & Publishing")</h5>
+                @if(canManageApprovalSettings) { <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#modal-approvalsettings">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("Settings for multi-stage approval workflow and publishing rules.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Workflow"):</span> <strong>@(GetBool("Approval.EnableWorkflow", true) ? "Enabled" : "Disabled")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Strict Publishing"):</span> <strong>@(GetBool("Approval.AllowPublishOnlyAfterFullApproval", true) ? "Yes" : "No")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Print Footer"):</span> <strong>@(GetBool("Approval.PrintApprovalFooter", true) ? "Yes" : "No")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lab Split Settings -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-diagram-2 me-2 text-danger"></i> @L.T("Lab Split Settings")</h5>
+                @if(canManageLabSplitSettings) { <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modal-labsplitsettings">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("Configuration for splitting large practical groups into lab sections.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Strategy"):</span> <strong>@GetVal("LabSplit.DefaultStrategy", "Greedy Full Capacity + Remainder")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Min Students"):</span> <strong>@GetVal("LabSplit.MinimumPracticalStudentsToSplit", "30")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Warnings"):</span> <strong>@(GetBool("LabSplit.ShowRemainderWarnings", true) ? "Visible" : "Hidden")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security & Access -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-shield-lock me-2 text-dark"></i> @L.T("Security & Access")</h5>
+                @if(canManageSecurityAccess) { <button class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#modal-securityaccess">@L.T("Manage")</button> }
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">@L.T("User defaults, password requirements, and UI visibility access.")</p>
+                <div class="d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("New User Status"):</span> <strong>@GetVal("Security.DefaultNewUserStatus", "Active")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Min Password Length"):</span> <strong>@GetVal("Security.PasswordMinLength", "6")</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">@L.T("Sidebar Hide Perms"):</span> <strong>@(GetBool("Security.EnableSidebarHidePermissions", true) ? "Enabled" : "Disabled")</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Administration Shortcuts -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0 bg-light">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0">
+                <h5 class="mb-0"><i class="bi bi-ui-checks-grid me-2 text-secondary"></i> @L.T("Administration Shortcuts")</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-4">@L.T("Quick access to manage core administrative lists.")</p>
+                <div class="d-flex flex-column gap-3">
+                    <a asp-controller="Buildings" asp-action="Index" class="btn btn-outline-secondary w-100 text-start d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-buildings me-2"></i> @L.T("Buildings Management")</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                    @if (canManageAdminShortcuts)
+                    {
+                        <a asp-controller="Users" asp-action="Index" class="btn btn-outline-secondary w-100 text-start d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-people me-2"></i> @L.T("Users & Roles")</span>
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Maintenance Tools -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm border-0 bg-light">
+            <div class="card-header bg-transparent border-bottom-0 pt-4 pb-0">
+                <h5 class="mb-0"><i class="bi bi-tools me-2 text-secondary"></i> @L.T("Maintenance Tools")</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-4">@L.T("System information and safe maintenance utilities.")</p>
+                <ul class="list-unstyled small mb-4">
+                    <li><strong class="text-muted">@L.T("Environment"):</strong> @ViewBag.Environment</li>
+                    <li><strong class="text-muted">@L.T("Database Name"):</strong> <code>@ViewBag.DbName</code></li>
+                    <li><strong class="text-muted">@L.T("Technology"):</strong> ASP.NET Core MVC</li>
+                </ul>
+                
+                @if(canManageMaintenance) {
+                    <form method="post" asp-action="MaintenanceClearCache" onsubmit="return confirm('@L.T("Are you sure you want to clear UI cache?")');">
+                        <button type="submit" class="btn btn-outline-danger w-100 text-start d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-trash3 me-2"></i> @L.T("Clear UI Cache")</span>
+                            <i class="bi bi-arrow-right"></i>
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODALS -->
+
+<!-- System Profile Modal -->
+<div class="modal fade" id="modal-systemprofile" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveSystemProfile">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage System Profile")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">@L.T("System Name")</label>
+                    <input type="text" class="form-control" name="systemName" value="@GetVal("System.Name", "University Timetabling System")" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Portal Subtitle")</label>
+                    <input type="text" class="form-control" name="subtitle" value="@GetVal("System.Subtitle", "Academic Operations Portal")" />
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">@L.T("Default Language")</label>
+                        <select class="form-select" name="defaultLanguage">
+                            <option value="EN" selected="@(GetVal("System.DefaultLanguage", "EN") == "EN")">English (EN)</option>
+                            <option value="AR" selected="@(GetVal("System.DefaultLanguage") == "AR")">Arabic (AR)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">@L.T("Time Zone")</label>
+                        <input type="text" class="form-control" name="timeZone" value="@GetVal("System.TimeZone", "Asia/Aden")" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Date Display Format")</label>
+                    <input type="text" class="form-control" name="dateFormat" value="@GetVal("System.DateFormat", "dd/MM/yyyy")" />
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="spEnableBilingual" name="enableBilingualUi" value="true" checked="@(GetBool("System.EnableBilingualUi", true))">
+                    <label class="form-check-label" for="spEnableBilingual">@L.T("Enable Bilingual UI Toggle")</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Academic Defaults Modal -->
+<div class="modal fade" id="modal-academicdefaults" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveAcademicDefaults">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage Academic Defaults")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Current Semester (Default)")</label>
+                    <select class="form-select" name="currentSemesterId">
+                        <option value="">-- @L.T("None") --</option>
+                        @if(semesters != null) {
+                            foreach (var s in semesters) {
+                                <option value="@s.Id" selected="@(GetVal("Academic.CurrentSemesterId") == s.Id.ToString())">@(System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("ar") ? s.NameAr : s.NameEn)</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Study Year")</label>
+                    <select class="form-select" name="defaultStudyYear">
+                        <option value="1" selected="@(GetVal("Academic.DefaultStudyYear", "1") == "1")">Year 1</option>
+                        <option value="2" selected="@(GetVal("Academic.DefaultStudyYear") == "2")">Year 2</option>
+                        <option value="3" selected="@(GetVal("Academic.DefaultStudyYear") == "3")">Year 3</option>
+                        <option value="4" selected="@(GetVal("Academic.DefaultStudyYear") == "4")">Year 4</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Working Days")</label>
+                    <input type="text" class="form-control" name="defaultWorkingDays" value="@GetVal("Academic.DefaultWorkingDays", "Saturday - Thursday")" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Timetable Defaults Modal -->
+<div class="modal fade" id="modal-timetabledefaults" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveTimetableDefaults">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage Timetable Defaults")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Status After Generation")</label>
+                    <select class="form-select" name="defaultStatus">
+                        <option value="Draft" selected="@(GetVal("Timetable.DefaultStatusAfterGeneration") == "Draft")">Draft</option>
+                        <option value="Generated" selected="@(GetVal("Timetable.DefaultStatusAfterGeneration", "Generated") == "Generated")">Generated</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Max Hours Per Group Per Day")</label>
+                    <input type="number" class="form-control" name="maxHours" min="1" max="12" value="@GetVal("Timetable.DefaultMaxHoursPerGroupPerDay", "6")" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Allowed Days")</label>
+                    <input type="text" class="form-control" name="defaultAllowedDays" value="@GetVal("Timetable.DefaultAllowedDays", "Sat,Sun,Mon,Tue,Wed,Thu")" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Generation Behavior")</label>
+                    <select class="form-select" name="generationBehavior">
+                        <option value="Save as Generated" selected="@(GetVal("Timetable.DefaultGenerationBehavior", "Save as Generated") == "Save as Generated")">Save as Generated</option>
+                        <option value="Save as Draft" selected="@(GetVal("Timetable.DefaultGenerationBehavior") == "Save as Draft")">Save as Draft</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Approval & Publishing Modal -->
+<div class="modal fade" id="modal-approvalsettings" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveApprovalSettings">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage Approval Settings")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="apEnableWorkflow" name="enableWorkflow" value="true" checked="@(GetBool("Approval.EnableWorkflow", true))">
+                    <label class="form-check-label" for="apEnableWorkflow">@L.T("Enable Approval Workflow")</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="apStrictPublish" name="allowPublishOnlyAfterFullApproval" value="true" checked="@(GetBool("Approval.AllowPublishOnlyAfterFullApproval", true))">
+                    <label class="form-check-label" for="apStrictPublish">@L.T("Allow Publish Only After Full Approval")</label>
+                </div>
+                <hr />
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="apPrintFooter" name="printFooter" value="true" checked="@(GetBool("Approval.PrintApprovalFooter", true))">
+                    <label class="form-check-label" for="apPrintFooter">@L.T("Print Approval Footer on Timetables")</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Approval Footer Title")</label>
+                    <input type="text" class="form-control" name="footerTitle" value="@GetVal("Approval.FooterTitle", "Official Approvals")" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Lab Split Settings Modal -->
+<div class="modal fade" id="modal-labsplitsettings" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveLabSplitSettings">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage Lab Split Settings")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="lsEnablePreview" name="enablePreview" value="true" checked="@(GetBool("LabSplit.EnablePreview", true))">
+                    <label class="form-check-label" for="lsEnablePreview">@L.T("Enable Lab Split Preview")</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="lsRequireAdopt" name="requireAdopt" value="true" checked="@(GetBool("LabSplit.RequireAdoptBeforeGeneration", false))">
+                    <label class="form-check-label" for="lsRequireAdopt">@L.T("Require Adopt Before Generation")</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default Split Strategy")</label>
+                    <input type="text" class="form-control bg-light" name="defaultStrategy" value="@GetVal("LabSplit.DefaultStrategy", "Greedy Full Capacity + Remainder")" readonly />
+                    <div class="form-text">@L.T("Currently read-only.")</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Minimum Practical Students To Split")</label>
+                    <input type="number" class="form-control" name="minStudents" min="1" value="@GetVal("LabSplit.MinimumPracticalStudentsToSplit", "30")" />
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="lsShowWarnings" name="showWarnings" value="true" checked="@(GetBool("LabSplit.ShowRemainderWarnings", true))">
+                    <label class="form-check-label" for="lsShowWarnings">@L.T("Show Remainder Warnings")</label>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="lsUseRecommended" name="useRecommended" value="true" checked="@(GetBool("LabSplit.UseRecommendedLabDisplay", true))">
+                    <label class="form-check-label" for="lsUseRecommended">@L.T("Use Recommended Lab Display")</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Security & Access Modal -->
+<div class="modal fade" id="modal-securityaccess" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-action="SaveSecurityAccess">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">@L.T("Manage Security & Access")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Default New User Status")</label>
+                    <select class="form-select" name="defaultNewUserStatus">
+                        <option value="Active" selected="@(GetVal("Security.DefaultNewUserStatus", "Active") == "Active")">Active</option>
+                        <option value="Inactive" selected="@(GetVal("Security.DefaultNewUserStatus") == "Inactive")">Inactive</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L.T("Password Minimum Length")</label>
+                    <input type="number" class="form-control" name="passwordMinLength" min="6" max="32" value="@GetVal("Security.PasswordMinLength", "6")" required />
+                </div>
+                <hr />
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="saShowPerms" name="showPermissions" value="true" checked="@(GetBool("Security.ShowSpecificPermissionsForAllRoles", true))">
+                    <label class="form-check-label" for="saShowPerms">@L.T("Show Specific Permissions For All Roles")</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="saEnableHide" name="enableSidebarHide" value="true" checked="@(GetBool("Security.EnableSidebarHidePermissions", true))">
+                    <label class="form-check-label" for="saEnableHide">@L.T("Enable Sidebar Hide Permissions")</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="submit" class="btn btn-primary">@L.T("Save Changes")</button>
+            </div>
+        </form>
+    </div>
+</div>

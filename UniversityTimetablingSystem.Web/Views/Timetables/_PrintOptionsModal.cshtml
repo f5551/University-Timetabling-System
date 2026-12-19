@@ -1,0 +1,538 @@
+﻿@using UniversityTimetablingSystem.Web.Helpers
+<!-- _PrintOptionsModal.cshtml -->
+<div class="modal fade" id="printOptionsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-bottom-0 bg-primary text-white pb-4">
+        <h5 class="modal-title fs-5"><i class="bi bi-printer me-2"></i> @L.T("Print Timetable Options")</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body bg-light pt-0">
+        <!-- Floating Header Card -->
+        <div class="card shadow-sm border-0 mb-4" style="margin-top: -20px;">
+            <div class="card-body text-center py-3">
+                <h5 class="fw-bold text-dark mb-1" id="print-timetable-name"></h5>
+                <span class="text-muted small">@L.T("Configure print scope and customization options")</span>
+            </div>
+        </div>
+
+        <form id="printOptionsForm">
+          <input type="hidden" id="print-timetable-id" />
+          
+          <div class="row g-4">
+            <!-- Left Column: Scope & Filters -->
+            <div class="col-lg-5">
+              <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                  <h6 class="card-title fw-bold mb-4 text-primary text-uppercase" style="font-size: 0.85rem; letter-spacing: 0.5px;"><i class="bi bi-bullseye me-2"></i> @L.T("Print Scope")</h6>
+                  <div class="mb-4">
+                    <select class="form-select form-select-lg fs-6" id="printScope">
+                      <option value="Full">@L.T("Full Timetable")</option>
+                      <option value="Program">@L.T("By Program")</option>
+                      <option value="StudyYear">@L.T("By Study Year")</option>
+                      <option value="Group">@L.T("By Student Group")</option>
+                      <option value="Instructor">@L.T("By Instructor")</option>
+                      <option value="Room">@L.T("By Room")</option>
+                    </select>
+                  </div>
+                  
+                  <!-- Dynamic Filters -->
+                  <div id="filterContainer" class="d-none border-top pt-3">
+                    <div class="mb-3 filter-field d-none" id="filterProgramField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Program")</label>
+                      <select class="form-select" id="filterProgramId"></select>
+                    </div>
+        
+                    <div class="mb-3 filter-field d-none" id="filterStudyYearField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Study Year")</label>
+                      <select class="form-select" id="filterStudyYear"></select>
+                    </div>
+        
+                    <div class="mb-3 filter-field d-none" id="filterGroupField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Student Group")</label>
+                      <select class="form-select" id="filterGroupId"></select>
+                    </div>
+        
+                    <div class="mb-3 filter-field d-none" id="filterInstructorField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Instructor")</label>
+                      <select class="form-select" id="filterInstructorId"></select>
+                    </div>
+        
+                    <div class="mb-3 filter-field d-none" id="filterRoomField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Room")</label>
+                      <select class="form-select" id="filterRoomId"></select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                  <h6 class="card-title fw-bold mb-4 text-primary text-uppercase" style="font-size: 0.85rem; letter-spacing: 0.5px;"><i class="bi bi-funnel me-2"></i> @L.T("Session Type")</h6>
+                  <div class="d-flex flex-column gap-3">
+                    <div class="form-check custom-radio">
+                      <input class="form-check-input" type="radio" name="sessionType" id="stAll" value="All" checked />
+                      <label class="form-check-label fw-semibold" for="stAll">@L.T("All Sessions")</label>
+                    </div>
+                    <div class="form-check custom-radio">
+                      <input class="form-check-input" type="radio" name="sessionType" id="stTheory" value="Theory" />
+                      <label class="form-check-label fw-semibold" for="stTheory">@L.T("Theory Sessions Only")</label>
+                    </div>
+                    <div class="form-check custom-radio">
+                      <input class="form-check-input" type="radio" name="sessionType" id="stPractical" value="Practical" />
+                      <label class="form-check-label fw-semibold" for="stPractical">@L.T("Practical Sessions Only")</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Output & Layout -->
+            <div class="col-lg-7">
+              <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                  <h6 class="card-title fw-bold mb-4 text-primary text-uppercase" style="font-size: 0.85rem; letter-spacing: 0.5px;"><i class="bi bi-layout-text-window me-2"></i> @L.T("Layout")</h6>
+                  <div class="row g-4">
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Paper Orientation")</label>
+                      <select class="form-select form-select-sm mb-1 print-option-trigger" id="layOrientation">
+                        <option value="Landscape" selected>@L.T("Landscape")</option>
+                        <option value="Portrait">@L.T("Portrait")</option>
+                      </select>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Choose whether the timetable should be printed in portrait or landscape orientation.")</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Paper Size")</label>
+                      <select class="form-select form-select-sm mb-1 print-option-trigger" id="laySize">
+                        <option value="A4" selected>A4</option>
+                        <option value="A3">A3</option>
+                      </select>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Select the target paper size for the final print layout.")</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Display Density")</label>
+                      <select class="form-select form-select-sm mb-1 print-option-trigger" id="layDensity">
+                        <option value="Compact" selected>@L.T("Compact")</option>
+                        <option value="Comfortable">@L.T("Comfortable")</option>
+                      </select>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Controls how compact the timetable cells and spacing should be.")</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Color Mode")</label>
+                      <select class="form-select form-select-sm mb-1" id="layColorMode">
+                        <option value="Color">@L.T("Color")</option>
+                        <option value="Grayscale">@L.T("Grayscale")</option>
+                      </select>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Choose whether the print view uses full color or a printer-friendly simplified style.")</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Fit to Single Page")</label>
+                      <div class="form-check form-switch mb-1">
+                          <input class="form-check-input print-option-trigger" type="checkbox" id="layFitToPage" checked />
+                          <label class="form-check-label" for="layFitToPage">@L.T("Auto Fit to A4")</label>
+                      </div>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Automatically scales and compacts the timetable to fit a single A4 page when possible.")</div>
+                    </div>
+                    <div class="col-md-6 filter-field d-none" id="filterPageBreakField">
+                      <label class="form-label fw-semibold text-dark mb-1">@L.T("Page Break")</label>
+                      <select class="form-select form-select-sm mb-1" id="layPageBreak">
+                        <option value="Continuous">@L.T("Continuous")</option>
+                        <option value="OnePerPage">@L.T("One page per group/instructor/room")</option>
+                      </select>
+                      <div class="text-muted" style="font-size: 0.75rem; line-height: 1.3;">@L.T("Splits pages or keeps tables continuously flowing.")</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                  <h6 class="card-title fw-bold mb-4 text-primary text-uppercase" style="font-size: 0.85rem; letter-spacing: 0.5px;"><i class="bi bi-eye me-2"></i> @L.T("Output Options")</h6>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optHeader" checked /><label class="form-check-label fw-semibold text-dark" for="optHeader">@L.T("Show Header")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays the timetable title and main heading at the top of the print view.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optFooter" checked /><label class="form-check-label fw-semibold text-dark" for="optFooter">@L.T("Show Footer")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays footer information at the bottom of the print view.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optPrintedBy" checked /><label class="form-check-label fw-semibold text-dark" for="optPrintedBy">@L.T("Show Printed By")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Shows the name of the user who generated the print view.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optStatus" checked /><label class="form-check-label fw-semibold text-dark" for="optStatus">@L.T("Show Timetable Status")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays the timetable status such as Draft, Generated, or Published.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optHolidays" checked /><label class="form-check-label fw-semibold text-dark" for="optHolidays">@L.T("Show Holidays")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Highlights holidays or non-study days in the printed timetable.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optLegend" checked /><label class="form-check-label fw-semibold text-dark" for="optLegend">@L.T("Show Color Legend")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays a legend explaining the meaning of timetable colors.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optGroup" checked /><label class="form-check-label fw-semibold text-dark" for="optGroup">@L.T("Show Student Group")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays the student group information inside timetable sessions.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optRoom" checked /><label class="form-check-label fw-semibold text-dark" for="optRoom">@L.T("Show Room")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays room information inside timetable sessions.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optInstructor" checked /><label class="form-check-label fw-semibold text-dark" for="optInstructor">@L.T("Show Instructor")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays instructor information inside timetable sessions.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optPrintDate" checked /><label class="form-check-label fw-semibold text-dark" for="optPrintDate">@L.T("Show Print Date")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Displays the date and time when the print view was generated.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="optSignature" /><label class="form-check-label fw-semibold text-dark" for="optSignature">@L.T("Show Signature Area")</label></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@L.T("Adds a dedicated signature section for approval or official use.")</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Hint Alert -->
+              <div class="alert alert-info d-flex align-items-center" id="printLiveHint">
+                  <i class="bi bi-info-circle-fill fs-4 me-3"></i>
+                  <div>
+                      <h6 class="alert-heading mb-1 fw-bold">@L.T("Live Summary")</h6>
+                      <span id="hintText" style="font-size:0.85rem;">@L.T("This configuration is optimized for a single A4 landscape page.")</span>
+                  </div>
+              </div>
+
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0 bg-white sticky-bottom shadow-sm">
+        <button type="button" class="btn btn-soft px-4" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="button" class="btn btn-primary px-4 shadow-sm" id="btnConfirmPrint"><i class="bi bi-printer me-2"></i> @L.T("Generate Print View")</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let printData = null;
+    const modalEl = document.getElementById('printOptionsModal');
+    if (!modalEl) return;
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    // Listen to click on "Print Timetable"
+    document.addEventListener('click', async function(e) {
+        const btn = e.target.closest('.btn-print-timetable');
+        if (!btn) return;
+        e.preventDefault();
+
+        const id = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name');
+        
+        document.getElementById('print-timetable-id').value = id;
+        document.getElementById('print-timetable-name').innerText = name;
+
+        // Reset scope select
+        document.getElementById('printScope').value = 'Full';
+        updateFilterVisibility();
+        updateLiveHint();
+
+        // Show modal
+        modal.show();
+
+        try {
+            const res = await fetch(`/Timetables/PrintOptions/${id}`);
+            if (!res.ok) throw new Error();
+            printData = await res.json();
+            
+            // Populate select fields
+            populateDropdown('filterProgramId', printData.programs, 'nameEn', 'nameAr', '@L.T("All Programs")');
+            populateDropdown('filterInstructorId', printData.instructors, 'nameEn', 'nameAr', '@L.T("All Instructors")');
+            populateDropdown('filterRoomId', printData.rooms, 'name', 'name', '@L.T("All Rooms")');
+            
+            if(printData.instructors.length === 0) showEmptyMessage('filterInstructorId', '@L.T("No instructors available for this timetable.")');
+            if(printData.rooms.length === 0) showEmptyMessage('filterRoomId', '@L.T("No rooms available for this timetable.")');
+
+            // Programs change listener to update study years and groups
+            document.getElementById('filterProgramId').addEventListener('change', onProgramChange);
+            document.getElementById('filterStudyYear').addEventListener('change', onStudyYearChange);
+
+            onProgramChange(); // Trigger initial update
+
+        } catch (err) {
+            console.error('Failed to load print options:', err);
+        }
+    });
+
+    function populateDropdown(elId, list, labelEn, labelAr, allText) {
+        const el = document.getElementById(elId);
+        el.innerHTML = '';
+        el.disabled = false;
+        const lang = '@L.Lang()';
+        
+        // Add All option
+        const allOpt = document.createElement('option');
+        allOpt.value = 'All';
+        allOpt.innerText = allText;
+        el.appendChild(allOpt);
+
+        list.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            // Room might use 'code' instead of 'name'
+            let lbl = lang === 'ar' ? (item[labelAr] || item[labelEn] || item.code) : (item[labelEn] || item.code);
+            opt.innerText = lbl;
+            el.appendChild(opt);
+        });
+    }
+
+    function showEmptyMessage(elId, msg) {
+        const el = document.getElementById(elId);
+        el.innerHTML = `<option value="">${msg}</option>`;
+        el.disabled = true;
+    }
+
+    function onProgramChange() {
+        const progIdVal = document.getElementById('filterProgramId').value;
+        const yearSelect = document.getElementById('filterStudyYear');
+        const lang = '@L.Lang()';
+        
+        yearSelect.innerHTML = `<option value="All">${'@L.T("All Years")'}</option>`;
+        yearSelect.disabled = false;
+
+        if (!printData) return;
+
+        let yearsCount = 4;
+        if (progIdVal !== 'All' && progIdVal !== '') {
+            const progId = parseInt(progIdVal);
+            const program = printData.programs.find(p => p.id === progId);
+            if (program && program.durationYears) yearsCount = program.durationYears;
+        } else {
+            // Find max duration if All is selected
+            if (printData.programs.length > 0) {
+                yearsCount = Math.max(...printData.programs.map(p => p.durationYears || 4));
+            }
+        }
+        
+        for (let i = 1; i <= yearsCount; i++) {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.innerText = lang === 'ar' ? `السنة ${i}` : `Year ${i}`;
+            yearSelect.appendChild(opt);
+        }
+
+        onStudyYearChange();
+    }
+
+    function onStudyYearChange() {
+        const progIdVal = document.getElementById('filterProgramId').value;
+        const yearVal = document.getElementById('filterStudyYear').value;
+        const groupSelect = document.getElementById('filterGroupId');
+        
+        groupSelect.innerHTML = `<option value="All">${'@L.T("All Student Groups")'}</option>`;
+        groupSelect.disabled = false;
+
+        if (!printData) return;
+
+        let filteredGroups = printData.groups;
+        
+        if (progIdVal !== 'All' && progIdVal !== '') {
+            const progId = parseInt(progIdVal);
+            filteredGroups = filteredGroups.filter(g => g.programId === progId);
+        }
+        
+        if (yearVal !== 'All' && yearVal !== '') {
+            const year = parseInt(yearVal);
+            filteredGroups = filteredGroups.filter(g => g.year === year);
+        }
+        
+        if (filteredGroups.length === 0) {
+            showEmptyMessage('filterGroupId', '@L.T("No student groups available for this timetable.")');
+            return;
+        }
+
+        filteredGroups.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.innerText = g.code;
+            groupSelect.appendChild(opt);
+        });
+    }
+
+    // Toggle filter fields based on scope
+    document.getElementById('printScope').addEventListener('change', function() {
+        // Reset selections when scope changes to avoid filtering by hidden inputs
+        if(document.getElementById('filterProgramId').options.length > 0) document.getElementById('filterProgramId').value = 'All';
+        if(document.getElementById('filterStudyYear').options.length > 0) document.getElementById('filterStudyYear').value = 'All';
+        if(document.getElementById('filterGroupId').options.length > 0) document.getElementById('filterGroupId').value = 'All';
+        if(document.getElementById('filterInstructorId').options.length > 0) document.getElementById('filterInstructorId').value = 'All';
+        if(document.getElementById('filterRoomId').options.length > 0) document.getElementById('filterRoomId').value = 'All';
+
+        updateFilterVisibility();
+    });
+
+    function updateFilterVisibility() {
+        const scope = document.getElementById('printScope').value;
+        const container = document.getElementById('filterContainer');
+        const pageBreakField = document.getElementById('filterPageBreakField');
+        
+        // Hide all
+        container.classList.add('d-none');
+        document.querySelectorAll('.filter-field').forEach(el => el.classList.add('d-none'));
+
+        if (scope === 'Full') return;
+
+        container.classList.remove('d-none');
+
+        if (scope === 'Program') {
+            document.getElementById('filterProgramField').classList.remove('d-none');
+        } else if (scope === 'StudyYear') {
+            document.getElementById('filterProgramField').classList.remove('d-none');
+            document.getElementById('filterStudyYearField').classList.remove('d-none');
+        } else if (scope === 'Group') {
+            document.getElementById('filterProgramField').classList.remove('d-none');
+            document.getElementById('filterStudyYearField').classList.remove('d-none');
+            document.getElementById('filterGroupField').classList.remove('d-none');
+            pageBreakField.classList.remove('d-none');
+        } else if (scope === 'Instructor') {
+            document.getElementById('filterInstructorField').classList.remove('d-none');
+            pageBreakField.classList.remove('d-none');
+        } else if (scope === 'Room') {
+            document.getElementById('filterRoomField').classList.remove('d-none');
+            pageBreakField.classList.remove('d-none');
+        }
+    }
+
+    // Live Hints Logic
+    document.querySelectorAll('.print-option-trigger').forEach(el => {
+        el.addEventListener('change', updateLiveHint);
+    });
+
+    function updateLiveHint() {
+        const orient = document.getElementById('layOrientation').value;
+        const size = document.getElementById('laySize').value;
+        const density = document.getElementById('layDensity').value;
+        const fit = document.getElementById('layFitToPage').checked;
+
+        let text = '';
+        if (fit && orient === 'Landscape' && density === 'Compact') {
+            text = '@L.T("This configuration is optimized for a single A4 landscape page.")';
+        } else if (!fit && orient === 'Portrait') {
+            text = '@L.T("Portrait mode may distribute the table across multiple pages. Landscape is recommended for weekly timetables.")';
+        } else if (density === 'Comfortable' && fit) {
+            text = '@L.T("Compact density is recommended if you want to ensure it fits strictly on a single page.")';
+        } else {
+            text = '@L.T("Settings applied. Review in the Print Preview.")';
+        }
+        document.getElementById('hintText').innerText = text;
+    }
+
+    // Handle Confirm Print click
+    document.getElementById('btnConfirmPrint').addEventListener('click', function() {
+        const id = document.getElementById('print-timetable-id').value;
+        const scope = document.getElementById('printScope').value;
+        const sessionType = document.querySelector('input[name="sessionType"]:checked').value;
+
+        // Validation
+        if (scope === 'Instructor') {
+            const el = document.getElementById('filterInstructorId');
+            if(el.disabled || (!el.value && el.options.length > 0)) { alert('@L.T("Please select an instructor or ensure instructors are available.")'); return; }
+        }
+        if (scope === 'Room') {
+            const el = document.getElementById('filterRoomId');
+            if(el.disabled || (!el.value && el.options.length > 0)) { alert('@L.T("Please select a room or ensure rooms are available.")'); return; }
+        }
+        if (scope === 'Group') {
+            const el = document.getElementById('filterGroupId');
+            if(el.disabled || (!el.value && el.options.length > 0)) { alert('@L.T("Please select a student group or ensure groups are available.")'); return; }
+        }
+
+        // Options
+        const showHeader = document.getElementById('optHeader').checked;
+        const showFooter = document.getElementById('optFooter').checked;
+        const showPrintedBy = document.getElementById('optPrintedBy').checked;
+        const showStatus = document.getElementById('optStatus').checked;
+        const showHolidays = document.getElementById('optHolidays').checked;
+        const showLegend = document.getElementById('optLegend').checked;
+        const showGroup = document.getElementById('optGroup').checked;
+        const showRoom = document.getElementById('optRoom').checked;
+        const showInstructor = document.getElementById('optInstructor').checked;
+        const showPrintDate = document.getElementById('optPrintDate').checked;
+        const showSignature = document.getElementById('optSignature').checked;
+
+        // Layout
+        const orientation = document.getElementById('layOrientation').value;
+        const size = document.getElementById('laySize').value;
+        const density = document.getElementById('layDensity').value;
+        const colorMode = document.getElementById('layColorMode').value;
+        const pageBreak = document.getElementById('layPageBreak').value;
+        const fitToPage = document.getElementById('layFitToPage').checked;
+
+        // Filters
+        let programId = '';
+        let studyYear = '';
+        let groupId = '';
+        let instructorId = '';
+        let roomId = '';
+
+        if (scope === 'Program' || scope === 'StudyYear' || scope === 'Group') {
+            programId = document.getElementById('filterProgramId').value;
+            if(programId === 'All') programId = '';
+        }
+        if (scope === 'StudyYear' || scope === 'Group') {
+            studyYear = document.getElementById('filterStudyYear').value;
+            if(studyYear === 'All') studyYear = '';
+        }
+        if (scope === 'Group') {
+            groupId = document.getElementById('filterGroupId').value;
+            if(groupId === 'All') groupId = '';
+        }
+        if (scope === 'Instructor') {
+            instructorId = document.getElementById('filterInstructorId').value;
+            if(instructorId === 'All') instructorId = '';
+        }
+        if (scope === 'Room') {
+            roomId = document.getElementById('filterRoomId').value;
+            if(roomId === 'All') roomId = '';
+        }
+
+        // Construct Query Params
+        const params = new URLSearchParams({
+            scope,
+            sessionType,
+            showHeader,
+            showFooter,
+            showPrintedBy,
+            showStatus,
+            showHolidays,
+            showLegend,
+            showGroup,
+            showRoom,
+            showInstructor,
+            showPrintDate,
+            showSignature,
+            orientation,
+            size,
+            density,
+            colorMode,
+            pageBreak,
+            fitToPage
+        });
+
+        if (programId) params.append('programId', programId);
+        if (studyYear) params.append('studyYear', studyYear);
+        if (groupId) params.append('groupId', groupId);
+        if (instructorId) params.append('instructorId', instructorId);
+        if (roomId) params.append('roomId', roomId);
+
+        // Open in new tab
+        window.open(`/Timetables/Print/${id}?${params.toString()}`, '_blank');
+        modal.hide();
+    });
+});
+</script>

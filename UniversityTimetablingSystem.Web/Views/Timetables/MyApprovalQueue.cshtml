@@ -1,0 +1,158 @@
+@model List<UniversityTimetablingSystem.Domain.Entities.TimetableApprovalRequest>
+@using UniversityTimetablingSystem.Web.Helpers
+@using UniversityTimetablingSystem.Domain.Enums
+
+@{
+    ViewBag.Title = L.T("My Approval Queue");
+    
+    var userRoleClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value;
+    ApprovalRoleKey? myRoleKey = userRoleClaim switch {
+        "DeanOfFaculty" => ApprovalRoleKey.DeanOfFaculty,
+        "HeadOfDepartment" => ApprovalRoleKey.HeadOfDepartment,
+        "QualityOfficer" => ApprovalRoleKey.QualityOfficer,
+        _ => null
+    };
+    
+    var pendingCount = Model.Count(r => r.Decisions.Any(d => d.RequiredRoleKey == myRoleKey && d.Decision == ApprovalDecisionStatus.Pending));
+    var approvedByMeCount = Model.Count(r => r.Decisions.Any(d => d.RequiredRoleKey == myRoleKey && d.Decision == ApprovalDecisionStatus.Approved));
+    var rejectedByMeCount = Model.Count(r => r.Decisions.Any(d => d.RequiredRoleKey == myRoleKey && d.Decision == ApprovalDecisionStatus.Rejected));
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>@L.T("My Approval Queue")</h2>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white shadow-sm h-100 border-0">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-white-50">@L.T("Pending Reviews")</h6>
+                <h2 class="card-title mb-0">@pendingCount</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white shadow-sm h-100 border-0">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-white-50">@L.T("Approved by Me")</h6>
+                <h2 class="card-title mb-0">@approvedByMeCount</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-danger text-white shadow-sm h-100 border-0">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-white-50">@L.T("Rejected by Me")</h6>
+                <h2 class="card-title mb-0">@rejectedByMeCount</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="px-4 py-3 border-0">@L.T("Timetable")</th>
+                    <th class="py-3 border-0">@L.T("Submitted At")</th>
+                    <th class="py-3 border-0">@L.T("Status")</th>
+                    <th class="text-end px-4 py-3 border-0">@L.T("Actions")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="4" class="text-center p-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                            @L.T("No pending approvals.")
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var req in Model)
+                    {
+                        var timetable = req.Timetable;
+                        var decision = req.Decisions.FirstOrDefault(d => d.RequiredRoleKey == myRoleKey);
+                        var decisionStr = decision?.Decision.ToString() ?? "Unknown";
+
+                        <tr>
+                            <td class="px-4">
+                                <div class="fw-bold">@timetable?.Name</div>
+                                <div class="small text-muted">@timetable?.Program?.NameEn - @timetable?.Semester?.NameEn</div>
+                            </td>
+                            <td>@req.SubmittedAt.ToString("g")</td>
+                            <td>
+                                @if (decision?.Decision == ApprovalDecisionStatus.Pending)
+                                {
+                                    <span class="badge bg-warning text-dark">@L.T("Pending")</span>
+                                }
+                                else if (decision?.Decision == ApprovalDecisionStatus.Approved)
+                                {
+                                    <span class="badge bg-success">@L.T("Approved")</span>
+                                }
+                                else if (decision?.Decision == ApprovalDecisionStatus.Rejected)
+                                {
+                                    <span class="badge bg-danger">@L.T("Rejected")</span>
+                                }
+                            </td>
+                            <td class="text-end px-4">
+                                <a asp-controller="Timetables" asp-action="Details" asp-route-id="@req.TimetableId" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-eye"></i> @L.T("View Details")
+                                </a>
+                                @if (decision?.Decision == ApprovalDecisionStatus.Pending)
+                                {
+                                    <form asp-controller="Timetables" asp-action="ApproveApproval" asp-route-id="@req.TimetableId" method="post" class="d-inline ms-1">
+                                        <button type="submit" class="btn btn-sm btn-success" title="@L.T("Approve")">
+                                            <i class="bi bi-check-lg"></i>
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-danger ms-1" title="@L.T("Reject")" onclick="showRejectModal(@req.TimetableId)">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form asp-controller="Timetables" asp-action="RejectApproval" method="post">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@L.T("Reject Timetable")</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="rejectTimetableId" />
+                    <div class="mb-3">
+                        <label class="form-label">@L.T("Reason") <span class="text-danger">*</span></label>
+                        <textarea name="comment" class="form-control" rows="3" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                    <button type="submit" class="btn btn-danger">@L.T("Reject")</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function showRejectModal(id) {
+            document.getElementById('rejectTimetableId').value = id;
+            var modal = new bootstrap.Modal(document.getElementById('rejectModal'));
+            modal.show();
+        }
+    </script>
+}

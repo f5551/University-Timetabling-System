@@ -1,0 +1,156 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.InstructorWorkloadReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Instructor Workload Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Instructor Workload Report");
+        ViewData["ReportIcon"] = "bi-speedometer2";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Instructor Workload Report"),
+            ReportCategory = L.T("Instructor Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            SemesterName = Model.SemesterId.HasValue ? Model.GetSemesterName(Model.SemesterId.Value) : null,
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Semester"), Value = Model.SemesterId.HasValue ? Model.GetSemesterName(Model.SemesterId.Value) : L.T("All") },
+                new() { Label = L.T("Department"), Value = Model.DepartmentId.HasValue ? Model.Departments.FirstOrDefault(d => d.Value == Model.DepartmentId.Value.ToString())?.Text ?? "" : L.T("All") },
+                new() { Label = L.T("Status"), Value = string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "All" ? L.T("All") : L.T(Model.StatusFilter) }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Instructors"), Value = Model.Items.Count.ToString(), Severity = "primary" },
+                new() { Label = L.T("Avg Load"), Value = Model.Items.Any() ? Math.Round(Model.Items.Average(i => i.LoadPercentage), 1) + "%" : "0%", Severity = "info" },
+                new() { Label = L.T("Overloaded"), Value = Model.Items.Count(i => i.Status == "Overloaded").ToString(), Severity = "danger" },
+                new() { Label = L.T("No Load"), Value = Model.Items.Count(i => i.Status == "No Load").ToString(), Severity = "secondary" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print border-top border-success border-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Semester") <span class="text-danger">*</span></label>
+                    <select asp-for="SemesterId" asp-items="Model.Semesters" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Semester") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Department")</label>
+                    <select asp-for="DepartmentId" asp-items="Model.Departments" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All Departments") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Workload Status")</label>
+                    <select asp-for="StatusFilter" class="form-select form-select-sm">
+                        <option value="All">@L.T("All")</option>
+                        <option value="No Load">@L.T("No Load")</option>
+                        <option value="Normal">@L.T("Normal")</option>
+                        <option value="Near Limit">@L.T("Near Limit")</option>
+                        <option value="Overloaded">@L.T("Overloaded")</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("InstructorWorkload")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.SemesterId.HasValue)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive report-table-wrapper print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle report-table print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Instructor Name")</span><span class="print-label">@L.T("Instructor")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Max Weekly Hours")</span><span class="print-label">@L.T("Max Hrs")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Assigned Weekly Hours")</span><span class="print-label">@L.T("Assign Hrs")</span></th>
+                                <th class="text-center"><span class="screen-label">@L.T("Scheduled Sessions")</span><span class="print-label">@L.T("Sessions")</span></th>
+                                <th><span class="screen-label">@L.T("Load Percentage")</span><span class="print-label">@L.T("Load %")</span></th>
+                                <th>@L.T("Status")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">@L.T("No report data found")</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    string badgeClass = "bg-success";
+                                    string pgClass = "bg-success";
+                                    if (item.Status == "No Load") { badgeClass = "bg-secondary"; pgClass = "bg-secondary"; }
+                                    else if (item.Status == "Near Limit") { badgeClass = "bg-warning text-dark"; pgClass = "bg-warning"; }
+                                    else if (item.Status == "Overloaded") { badgeClass = "bg-danger"; pgClass = "bg-danger"; }
+
+                                    <tr>
+                                        <td class="fw-bold">@item.InstructorName</td>
+                                        <td class="text-center">@item.MaxWeeklyHours</td>
+                                        <td class="text-center fw-bold">@item.AssignedWeeklyHours</td>
+                                        <td class="text-center">@item.ScheduledSessions</td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <span class="me-2 small fw-bold">@item.LoadPercentage%</span>
+                                                <div class="progress flex-grow-1 no-print" style="height: 8px;">
+                                                    <div class="progress-bar @pgClass" role="progressbar" style="width: @Math.Min(100, item.LoadPercentage)%" aria-valuenow="@item.LoadPercentage" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td><span class="badge @badgeClass">@L.T(item.Status)</span></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Semester and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-speedometer2";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>
+
+<style type="text/css" media="print">
+    @@page {
+        size: A4 landscape;
+        margin: 5mm;
+    }
+    /* Specific Column Widths for Instructor Workload */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 35%; font-weight: 500 !important; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { width: 12%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 12%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { width: 13%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 16%; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 12%; }
+</style>

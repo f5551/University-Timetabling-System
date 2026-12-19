@@ -1,0 +1,768 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Rooms.RoomAvailabilityGridVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Room Availability");
+}
+
+<div class="container-fluid py-4">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title"><i class="bi bi-door-open text-warning"></i> @L.T("Rooms")</h1>
+            <div class="page-subtitle">@L.T("Room Availability & Reservations")</div>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <div class="btn-group view-toggle" role="group" aria-label="View mode">
+                <a href="@Url.Action("Index")" class="btn btn-outline-secondary btn-sm"><i class="bi bi-table"></i> @L.T("Table")</a>
+                <a href="@Url.Action("Index")?active=1" class="btn btn-outline-secondary btn-sm"><i class="bi bi-buildings"></i> @L.T("Buildings")</a>
+                <input type="radio" class="btn-check" name="viewMode" id="vmAvail" value="availability" checked>
+                <label class="btn btn-outline-secondary btn-sm" for="vmAvail"><i class="bi bi-calendar-range"></i> @L.T("Availability")</label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card report-filter-card shadow-sm border-0 mb-4 border-top border-info border-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Date")</label>
+                    <input type="date" asp-for="Filter.Date" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Timetable")</label>
+                    <select asp-for="Filter.TimetableId" asp-items="ViewBag.Timetables" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All Timetables - selected date only") --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Building")</label>
+                    <select asp-for="Filter.BuildingId" asp-items="ViewBag.Buildings" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All") --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Room Type")</label>
+                    <select asp-for="Filter.RoomType" class="form-select form-select-sm">
+                          <option value="">-- @L.T("All") --</option>
+                          @foreach (var t in UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList())
+                          {
+                              <option value="@((int)t)">@L.T(t.ToString())</option>
+                          }
+                      </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-info text-white btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("Availability")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Context Clarification -->
+    <div class="alert alert-secondary py-2 mb-3 small border-0 border-start border-4 border-secondary d-flex align-items-start gap-2">
+        <i class="bi bi-info-circle-fill text-secondary mt-1"></i>
+        <div>
+            <strong>@L.T("Showing room availability for:")</strong> @Model.Date.ToString("dddd, MMM dd, yyyy")<br />
+            @L.T("Academic busy is calculated from schedule entries on this weekday only.")
+            @if(Model.Filter.TimetableId == null) {
+                <span class="ms-1 fw-bold text-dark">@L.T("All timetables are included for the selected weekday.")</span>
+            }
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-2"><div class="card bg-light border-0"><div class="card-body text-center p-3"><h6 class="text-muted small mb-1">@L.T("Total Rooms")</h6><h4 class="mb-0">@Model.TotalRooms</h4></div></div></div>
+        <div class="col-md-3"><div class="card bg-success bg-opacity-10 border-0"><div class="card-body text-center p-3"><h6 class="text-success small mb-1">@L.T("Available Slots")</h6><h4 class="text-success mb-0">@Model.AvailableSlots</h4></div></div></div>
+        <div class="col-md-3"><div class="card bg-primary bg-opacity-10 border-0"><div class="card-body text-center p-3"><h6 class="text-primary small mb-1">@L.T("Academic Busy")</h6><h4 class="text-primary mb-0">@Model.AcademicBusySlots</h4></div></div></div>
+        <div class="col-md-2"><div class="card bg-warning bg-opacity-10 border-0"><div class="card-body text-center p-3"><h6 class="text-warning small mb-1">@L.T("Reserved Slots")</h6><h4 class="text-warning mb-0">@Model.ReservedSlots</h4></div></div></div>
+        <div class="col-md-2"><div class="card bg-info bg-opacity-10 border-0"><div class="card-body text-center p-3"><h6 class="text-info small mb-1">@L.T("Utilization")</h6><h4 class="text-info mb-0">@Model.UtilizationPercentage%</h4></div></div></div>
+    </div>
+
+    <!-- Calculation Breakdown -->
+    <div class="text-center small text-muted mb-4 p-2 bg-light rounded">
+        <strong>@L.T("Calculation Breakdown"):</strong> 
+        @L.T("Total Capacity") (@(Model.TotalRooms * Model.TimeSlots.Count)) = 
+        @L.T("Academic Busy") (@Model.AcademicBusySlots) + 
+        @L.T("Reserved") (@Model.ReservedSlots) + 
+        @L.T("Available") (@Model.AvailableSlots)
+    </div>
+
+    <!-- Legend -->
+    <div class="d-flex gap-3 small mb-2 justify-content-end">
+        <div><span class="badge bg-success bg-opacity-25 border border-success border-opacity-50" style="width:16px;height:16px;display:inline-block;"></span> <span class="text-muted">@L.T("Available")</span></div>
+        <div><span class="badge bg-primary bg-opacity-25 border border-primary border-opacity-50" style="width:16px;height:16px;display:inline-block;"></span> <span class="text-muted">@L.T("Academic Busy")</span></div>
+        <div><span class="badge bg-warning bg-opacity-25 border border-warning border-opacity-50" style="width:16px;height:16px;display:inline-block;"></span> <span class="text-muted">@L.T("Reserved")</span></div>
+        <div><span class="badge bg-secondary bg-opacity-25 border border-secondary border-opacity-50" style="width:16px;height:16px;display:inline-block;"></span> <span class="text-muted">@L.T("Inactive")</span></div>
+    </div>
+
+    <!-- Matrix -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered mb-0 text-center align-middle" style="min-width: 1200px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 15%;">@L.T("Room")</th>
+                            @foreach(var ts in Model.TimeSlots)
+                            {
+                                string timeStr = ts.StartTime.ToString(@"hh\:mm") + " - " + ts.EndTime.ToString(@"hh\:mm");
+                                <th>
+                                    <div class="small fw-bold">@ts.Name</div>
+                                    @if(ts.Name != timeStr && !ts.Name.Contains(ts.StartTime.ToString(@"hh\:mm")))
+                                    {
+                                        <div class="text-muted" style="font-size: 0.75rem;">@timeStr</div>
+                                    }
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach(var row in Model.Rows)
+                        {
+                            <tr>
+                                <td class="text-start">
+                                    <span class="badge bg-light text-dark border me-1">@row.RoomCode</span>
+                                    <span class="fw-bold small">@row.RoomName</span>
+                                    <div class="text-muted mt-1" style="font-size: 0.7rem;">@row.RoomType | @L.T("Cap"): @row.Capacity</div>
+                                </td>
+                                @foreach(var cell in row.Cells)
+                                {
+                                    if (cell.State == UniversityTimetablingSystem.Web.ViewModels.Rooms.RoomCellState.Available)
+                                    {
+                                        <td class="bg-success bg-opacity-10 hover-bg-success cursor-pointer" title="No academic sessions or reservations found for this room/time on selected date." onclick="openReserveModal(@row.RoomId, '@row.RoomCode', @cell.TimeSlotId, '@Model.Date.ToString("yyyy-MM-dd")')">
+                                            <div class="text-success small"><i class="bi bi-plus-circle"></i> @L.T("Available")</div>
+                                        </td>
+                                    }
+                                    else if (cell.State == UniversityTimetablingSystem.Web.ViewModels.Rooms.RoomCellState.AcademicBusy)
+                                    {
+                                        <td class="bg-primary bg-opacity-10 text-primary" title="Academic Busy from timetable: @(cell.TimetableName ?? "All")">
+                                            @if(!Model.Filter.TimetableId.HasValue) { <span class="badge bg-primary mb-1">@L.T(cell.TimetableName ?? "Academic")</span> }
+                                            <div class="small fw-bold">@cell.CourseCode</div>
+                                            <div style="font-size: 0.7rem;">@cell.GroupName</div>
+                                            <div style="font-size: 0.7rem;">@cell.InstructorName</div>
+                                        </td>
+                                    }
+                                    else if (cell.State == UniversityTimetablingSystem.Web.ViewModels.Rooms.RoomCellState.Reserved)
+                                    {
+                                        <td class="bg-warning bg-opacity-25 text-dark cursor-pointer border-warning border-opacity-50" onclick="openDetailsModal(@cell.ReservationId)">
+                                            <div class="small fw-bold"><i class="bi bi-calendar-event"></i> @L.T(cell.Reason?.ToString() ?? "Reserved")</div>
+                                            <div style="font-size: 0.7rem;">@cell.ReservedByUserName</div>
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="bg-secondary bg-opacity-10 text-muted">
+                                            <div class="small"><i class="bi bi-dash-circle"></i> @L.T("Inactive")</div>
+                                        </td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reservation History -->
+    <div class="card shadow-sm border-0 mt-4 border-top border-secondary border-4">
+        <a href="#historyCollapse" class="card-header bg-white text-decoration-none d-flex justify-content-between align-items-center" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="historyCollapse" onclick="loadReservationHistory()">
+            <h5 class="mb-0 text-dark"><i class="bi bi-clock-history text-secondary"></i> @L.T("Reservation History") - @Model.Date.ToString("yyyy-MM-dd")</h5>
+            <i class="bi bi-chevron-down text-muted"></i>
+        </a>
+        <div class="collapse" id="historyCollapse">
+            <div class="card-body p-0">
+                <div class="bg-light p-2 border-bottom d-flex gap-2 align-items-center justify-content-end">
+                    <label class="small fw-bold text-muted mb-0">@L.T("Filter by Status"):</label>
+                    <select id="historyStatusFilter" class="form-select form-select-sm w-auto" onchange="renderHistoryTable()">
+                        <option value="all">@L.T("All")</option>
+                        <option value="active" selected>@L.T("Active")</option>
+                        <option value="cancelled">@L.T("Cancelled")</option>
+                    </select>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-center" id="historyTable" style="min-width: 1200px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L.T("Room")</th>
+                                <th>@L.T("Time Slot")</th>
+                                <th>@L.T("Reason")</th>
+                                <th>@L.T("Reserved By")</th>
+                                <th>@L.T("Status")</th>
+                                <th>@L.T("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr><td colspan="6" class="text-center text-muted p-4"><div class="spinner-border spinner-border-sm text-secondary"></div> @L.T("Loading...")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reserve Modal -->
+<div class="modal fade" id="reserveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title"><i class="bi bi-calendar-plus text-primary"></i> @L.T("Reserve Room") <span id="reserveRoomCode" class="text-info"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="reserveForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="resRoomId" name="RoomId" />
+                    <input type="hidden" id="resDate" name="ReservationDate" />
+                    <input type="hidden" id="resTimeSlotId" name="TimeSlotId" />
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">@L.T("Reason")</label>
+                            <select id="resReason" name="Reason" class="form-select" required asp-items="Html.GetEnumSelectList<UniversityTimetablingSystem.Domain.Enums.ReservationReason>()">
+                                <option value="">-- @L.T("Select Reason") --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">@L.T("Repeat Count")</label>
+                            <input type="number" id="resRepeatCount" name="RepeatCount" class="form-control" value="1" min="1" max="10" required />
+                            <div class="form-text" style="font-size: 0.7rem;">@L.T("Repeat Count = 1 means one-time reservation.")</div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">@L.T("Notes")</label>
+                        <textarea id="resNotes" name="Notes" class="form-control" rows="2"></textarea>
+                    </div>
+                </form>
+
+                <!-- Suggested Alternatives Section -->
+                <div id="suggestedAlternativesSection" class="d-none mt-4 p-3 bg-light rounded border border-warning">
+                    <h6 class="text-warning fw-bold"><i class="bi bi-exclamation-triangle"></i> @L.T("Suggested Alternatives")</h6>
+                    <p class="small text-muted mb-2">@L.T("Some requested slots are unavailable. Review the suggested plan below:")</p>
+                    <div id="conflictsList" class="small text-danger mb-3"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered text-center align-middle" style="font-size: 0.8rem;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>@L.T("Date")</th>
+                                    <th>@L.T("Room")</th>
+                                    <th>@L.T("Time Slot")</th>
+                                    <th>@L.T("Note")</th>
+                                </tr>
+                            </thead>
+                            <tbody id="suggestedPlanBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Error Section -->
+                <div id="errorSection" class="d-none mt-3 alert alert-danger small">
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">@L.T("Cancel")</button>
+                <button type="button" id="btnPreview" class="btn btn-primary px-4" onclick="previewReservation()">@L.T("Check Availability")</button>
+                <button type="button" id="btnApply" class="btn btn-success px-4 d-none" onclick="applyReservation()">@L.T("Create Reservations")</button>
+                <button type="button" id="btnApplyAlternatives" class="btn btn-warning px-4 d-none" onclick="applyReservation()">@L.T("Accept Suggested Plan")</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Details/Edit Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title"><i class="bi bi-info-circle text-info"></i> @L.T("Reservation Details")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pb-0">
+                <table class="table table-sm table-borderless small mb-3">
+                    <tr><td class="text-muted" style="width:120px;">@L.T("Room")</td><td id="detRoom" class="fw-bold"></td></tr>
+                    <tr><td class="text-muted">@L.T("Date")</td><td id="detDate"></td></tr>
+                    <tr><td class="text-muted">@L.T("Time Slot")</td><td id="detSlot"></td></tr>
+                    <tr><td class="text-muted">@L.T("Status")</td><td id="detStatus"></td></tr>
+                    <tr><td class="text-muted">@L.T("Reserved By")</td><td id="detUser"></td></tr>
+                    <tr><td class="text-muted">@L.T("Created At")</td><td id="detCreated"></td></tr>
+                </table>
+                <hr class="my-2"/>
+                <!-- Readonly Details -->
+                <div id="detailsViewSection">
+                    <div class="mb-2"><span class="text-muted small">@L.T("Reason"):</span> <strong id="detReasonText"></strong></div>
+                    <div class="mb-2"><span class="text-muted small">@L.T("Notes"):</span> <div id="detNotesText" class="p-2 bg-light rounded small mt-1"></div></div>
+                    <div id="detCancelInfo" class="d-none alert alert-danger small p-2 mt-2">
+                        <strong>@L.T("Cancellation Reason"):</strong> <span id="detCancelReason"></span>
+                    </div>
+                </div>
+                <!-- Edit Form -->
+                <form id="editForm" class="d-none mt-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="editResId" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">@L.T("Reason")</label>
+                        <select id="editReason" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<UniversityTimetablingSystem.Domain.Enums.ReservationReason>()"></select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">@L.T("Notes")</label>
+                        <textarea id="editNotes" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <div id="editError" class="alert alert-danger small d-none p-2 mt-2"></div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 pt-3">
+                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">@L.T("Close")</button>
+                <div id="actionButtons" class="d-none">
+                    <button type="button" id="btnShowEdit" class="btn btn-sm btn-outline-primary" onclick="toggleEditMode(true)"><i class="bi bi-pencil"></i> @L.T("Edit Reservation")</button>
+                    <button type="button" id="btnAskCancel" class="btn btn-sm btn-outline-danger" onclick="openCancelModal()"><i class="bi bi-x-circle"></i> @L.T("Cancel Reservation")</button>
+                </div>
+                <div id="saveButtons" class="d-none gap-2">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleEditMode(false)">@L.T("Cancel")</button>
+                    <button type="button" id="btnSaveEdit" class="btn btn-sm btn-primary" onclick="saveEdit()"><i class="bi bi-check-lg"></i> @L.T("Update Reservation")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Confirmation Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-danger shadow">
+            <div class="modal-header bg-danger bg-opacity-10 border-0 pb-2">
+                <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle"></i> @L.T("Cancel Reservation")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small">@L.T("Are you sure you want to cancel this reservation? The record will not be deleted and will be kept as cancelled.")</p>
+                <form id="cancelForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="cancelResId" />
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-danger">@L.T("Cancellation Reason") *</label>
+                        <textarea id="cancelReasonInput" class="form-control" rows="2" required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">@L.T("Close")</button>
+                <button type="button" id="btnConfirmCancel" class="btn btn-danger" onclick="confirmCancel()"><i class="bi bi-x-circle"></i> @L.T("Confirm Cancel")</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+    <div id="appToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body" id="toastMessage"></div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentPlan = null;
+
+        function openReserveModal(roomId, roomCode, timeSlotId, dateStr) {
+            document.getElementById('resRoomId').value = roomId;
+            document.getElementById('reserveRoomCode').innerText = roomCode;
+            document.getElementById('resTimeSlotId').value = timeSlotId;
+            document.getElementById('resDate').value = dateStr;
+            document.getElementById('resReason').value = '';
+            document.getElementById('resNotes').value = '';
+            document.getElementById('resRepeatCount').value = '1';
+            
+            resetModalState();
+
+            var modal = new bootstrap.Modal(document.getElementById('reserveModal'));
+            modal.show();
+        }
+
+        function resetModalState() {
+            document.getElementById('suggestedAlternativesSection').classList.add('d-none');
+            document.getElementById('errorSection').classList.add('d-none');
+            document.getElementById('btnPreview').classList.remove('d-none');
+            document.getElementById('btnApply').classList.add('d-none');
+            document.getElementById('btnApplyAlternatives').classList.add('d-none');
+            currentPlan = null;
+        }
+
+        function previewReservation() {
+            const form = document.getElementById('reserveForm');
+            if(!form.checkValidity()) { form.reportValidity(); return; }
+
+            const reason = parseInt(document.getElementById('resReason').value);
+            const notes = document.getElementById('resNotes').value;
+            // Reason = Other (5) requires notes
+            if (reason === 5 && !notes.trim()) {
+                alert('@L.T("Notes are required when Reason is Other.")');
+                return;
+            }
+
+            resetModalState();
+            const btnPreview = document.getElementById('btnPreview');
+            btnPreview.disabled = true;
+            btnPreview.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            const repeatCountRaw = parseInt(document.getElementById('resRepeatCount').value, 10);
+            const repeatCountVal = (isNaN(repeatCountRaw) || repeatCountRaw < 1) ? 1 : (repeatCountRaw > 10 ? 10 : repeatCountRaw);
+
+            const data = {
+                RoomId: parseInt(document.getElementById('resRoomId').value),
+                ReservationDate: document.getElementById('resDate').value,
+                TimeSlotId: parseInt(document.getElementById('resTimeSlotId').value),
+                Reason: reason,
+                Notes: notes,
+                RepeatCount: repeatCountVal,
+                TimetableId: '@Model.Filter.TimetableId' ? parseInt('@Model.Filter.TimetableId') : null
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch('@Url.Action("PreviewRecurring", "RoomReservations")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                body: JSON.stringify(data)
+            })
+            .then(async res => {
+                if (!res.ok) {
+                    const text = await res.text();
+                    let parsed = null;
+                    try { parsed = JSON.parse(text); } catch { /* non-JSON */ }
+                    if (parsed && parsed.message) throw new Error(parsed.message);
+                    if (res.status === 400) throw new Error('@L.T("Anti-forgery token missing or invalid request.")');
+                    if (res.status === 401 || res.status === 403) throw new Error('@L.T("You do not have permission to reserve rooms.")');
+                    console.error('Status:', res.status, 'Response:', text, 'Endpoint: PreviewRecurring');
+                    throw new Error('@L.T("Server returned a non-JSON response. Please check server logs.")');
+                }
+                return res.json();
+            })
+            .then(res => {
+                btnPreview.disabled = false;
+                btnPreview.innerText = '@L.T("Check Availability")';
+
+                if (res.success) {
+                    // All available
+                    currentPlan = res.originalPlan;
+                    document.getElementById('btnPreview').classList.add('d-none');
+                    document.getElementById('btnApply').classList.remove('d-none');
+                } else if (res.requiresAlternatives) {
+                    // Needs alternatives
+                    currentPlan = res.suggestedPlan;
+                    document.getElementById('btnPreview').classList.add('d-none');
+                    document.getElementById('btnApplyAlternatives').classList.remove('d-none');
+                    
+                    const conflictsDiv = document.getElementById('conflictsList');
+                    conflictsDiv.innerHTML = (res.conflicts || []).map(c => `<div><i class="bi bi-x-circle"></i> ${utsEscapeHtml(c)}</div>`).join('');
+                    
+                    const tbody = document.getElementById('suggestedPlanBody');
+                    tbody.innerHTML = (res.suggestedPlan || []).map(p => `
+                        <tr class="${p.suggestionReason ? 'table-warning' : ''}">
+                            <td>${utsEscapeHtml(new Date(p.date).toISOString().split('T')[0])}</td>
+                            <td><span class="badge bg-secondary">${utsEscapeHtml(p.roomCode)}</span></td>
+                            <td>${utsEscapeHtml(p.timeSlotName)}</td>
+                            <td>${utsEscapeHtml(p.suggestionReason || '-')}</td>
+                        </tr>
+                    `).join('');
+                    
+                    document.getElementById('suggestedAlternativesSection').classList.remove('d-none');
+                } else {
+                    // Total failure
+                    const errSec = document.getElementById('errorSection');
+                    errSec.innerHTML = '<strong>@L.T("Recurring reservation failed. No reservation was created.")</strong><br/>' + (res.failureReasons || []).map(r => utsEscapeHtml(r)).join('<br/>');
+                    errSec.classList.remove('d-none');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                btnPreview.disabled = false;
+                btnPreview.innerText = '@L.T("Check Availability")';
+                const errSec = document.getElementById('errorSection');
+                errSec.innerHTML = '<strong>@L.T("Error:")</strong> ' + utsEscapeHtml(err.message || 'Error');
+                errSec.classList.remove('d-none');
+            });
+        }
+
+        function applyReservation() {
+            if (!currentPlan) return;
+
+            const btnApply = document.getElementById('btnApply');
+            const btnApplyAlt = document.getElementById('btnApplyAlternatives');
+            btnApply.disabled = true;
+            btnApplyAlt.disabled = true;
+
+            const data = {
+                Plan: currentPlan,
+                Reason: parseInt(document.getElementById('resReason').value),
+                Notes: document.getElementById('resNotes').value
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch('@Url.Action("ApplyRecurring", "RoomReservations")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                body: JSON.stringify(data)
+            })
+            .then(async res => {
+                if (!res.ok) {
+                    const text = await res.text();
+                    let parsed = null;
+                    try { parsed = JSON.parse(text); } catch { /* non-JSON */ }
+                    if (parsed && parsed.message) throw new Error(parsed.message);
+                    if (res.status === 400) throw new Error('@L.T("Anti-forgery token missing or invalid request.")');
+                    if (res.status === 401 || res.status === 403) throw new Error('@L.T("You do not have permission to reserve rooms.")');
+                    console.error('Status:', res.status, 'Response:', text, 'Endpoint: ApplyRecurring');
+                    throw new Error('@L.T("Server returned a non-JSON response. Please check server logs.")');
+                }
+                return res.json();
+            })
+            .then(res => {
+                if (res.success) {
+                    location.reload();
+                } else {
+                    btnApply.disabled = false;
+                    btnApplyAlt.disabled = false;
+                    const errSec = document.getElementById('errorSection');
+                    errSec.innerHTML = '<strong>@L.T("Error:")</strong> ' + utsEscapeHtml((res.data && res.data.message) || res.message || 'Error creating reservation');
+                    errSec.classList.remove('d-none');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                btnApply.disabled = false;
+                btnApplyAlt.disabled = false;
+                const errSec = document.getElementById('errorSection');
+                errSec.innerHTML = '<strong>@L.T("Error:")</strong> ' + utsEscapeHtml(err.message || 'Error');
+                errSec.classList.remove('d-none');
+            });
+        }
+
+        function showToast(message, isError = false) {
+            const toastEl = document.getElementById('appToast');
+            const toastBody = document.getElementById('toastMessage');
+            toastBody.innerText = message;
+            toastEl.className = `toast align-items-center text-white border-0 ${isError ? 'bg-danger' : 'bg-success'}`;
+            const t = new bootstrap.Toast(toastEl);
+            t.show();
+        }
+
+        function openDetailsModal(id) {
+            document.getElementById('actionButtons').classList.add('d-none');
+            document.getElementById('saveButtons').classList.add('d-none');
+            document.getElementById('editForm').classList.add('d-none');
+            document.getElementById('detailsViewSection').classList.remove('d-none');
+            document.getElementById('detCancelInfo').classList.add('d-none');
+
+            fetch(`@Url.Action("Details", "RoomReservations")/${id}`)
+            .then(res => {
+                if(res.status === 403 || res.status === 401) { showToast('@L.T("You do not have permission to view details.")', true); throw new Error(); }
+                if(!res.ok) throw new Error();
+                return res.json();
+            })
+            .then(data => {
+                document.getElementById('editResId').value = data.id;
+                document.getElementById('cancelResId').value = data.id;
+
+                document.getElementById('detRoom').innerText = data.roomCode + " - " + data.roomName;
+                document.getElementById('detDate').innerText = new Date(data.reservationDate).toISOString().split('T')[0];
+                document.getElementById('detSlot').innerText = data.timeSlotName;
+                document.getElementById('detStatus').innerText = data.isCancelled ? '@L.T("Cancelled")' : '@L.T("Active")';
+                document.getElementById('detStatus').className = data.isCancelled ? 'badge bg-danger' : 'badge bg-success';
+                document.getElementById('detUser').innerText = data.reservedByUserName;
+                document.getElementById('detCreated').innerText = new Date(data.createdAt).toLocaleString();
+                
+                document.getElementById('detReasonText').innerText = window.T ? window.T(data.reasonText || '') : (data.reasonText || '');
+                document.getElementById('detNotesText').innerText = data.notes || '-';
+                
+                document.getElementById('editReason').value = data.reason; // needs enum value, we might need a mapping if string. For now, assuming standard enums.
+                document.getElementById('editNotes').value = data.notes || '';
+
+                if (data.isCancelled) {
+                    document.getElementById('detCancelInfo').classList.remove('d-none');
+                    document.getElementById('detCancelReason').innerText = data.cancellationReason || '-';
+                } else {
+                    // Check if user has permission to edit
+                    const hasPerm = true; // In UI we might just show it and let server reject if forbidden.
+                    if(hasPerm) document.getElementById('actionButtons').classList.remove('d-none');
+                }
+
+                new bootstrap.Modal(document.getElementById('detailsModal')).show();
+            }).catch(e => console.error(e));
+        }
+
+        function toggleEditMode(show) {
+            const btnSave = document.getElementById('btnSaveEdit');
+            btnSave.disabled = false;
+            btnSave.innerHTML = '<i class="bi bi-check-lg"></i> @L.T("Update Reservation")';
+
+            if(show) {
+                document.getElementById('detailsViewSection').classList.add('d-none');
+                document.getElementById('actionButtons').classList.add('d-none');
+                document.getElementById('editForm').classList.remove('d-none');
+                document.getElementById('saveButtons').classList.remove('d-none');
+                document.getElementById('editError').classList.add('d-none');
+            } else {
+                document.getElementById('detailsViewSection').classList.remove('d-none');
+                document.getElementById('actionButtons').classList.remove('d-none');
+                document.getElementById('editForm').classList.add('d-none');
+                document.getElementById('saveButtons').classList.add('d-none');
+            }
+        }
+
+        function saveEdit() {
+            const form = document.getElementById('editForm');
+            if(!form.checkValidity()) { form.reportValidity(); return; }
+
+            const reason = parseInt(document.getElementById('editReason').value);
+            const notes = document.getElementById('editNotes').value;
+            
+            if (reason === 5 && !notes.trim()) {
+                document.getElementById('editError').innerText = '@L.T("Notes are required when Reason is Other.")';
+                document.getElementById('editError').classList.remove('d-none');
+                return;
+            }
+
+            const btnSave = document.getElementById('btnSaveEdit');
+            btnSave.disabled = true;
+            btnSave.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+            document.getElementById('editError').classList.add('d-none');
+
+            const data = { Reason: reason, Notes: notes };
+            const id = document.getElementById('editResId').value;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch(`@Url.Action("Edit", "RoomReservations")/${id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                body: JSON.stringify(data)
+            })
+            .then(async res => {
+                if (!res.ok) {
+                    const text = await res.text();
+                    let parsed = null;
+                    try { parsed = JSON.parse(text); } catch { /* non-JSON */ }
+                    if (parsed && parsed.message) throw new Error(parsed.message);
+                    if (res.status === 400) throw new Error('@L.T("Anti-forgery token missing or invalid request.")');
+                    if (res.status === 401 || res.status === 403) throw new Error('@L.T("You do not have permission to manage reservations.")');
+                    throw new Error('@L.T("Server error.")');
+                }
+                return res.json();
+            })
+            .then(res => {
+                if (res.success) {
+                    showToast('@L.T("Reservation updated successfully")');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    throw new Error(res.message);
+                }
+            })
+            .catch(err => {
+                btnSave.disabled = false;
+                btnSave.innerHTML = '<i class="bi bi-check-lg"></i> @L.T("Update Reservation")';
+                document.getElementById('editError').innerText = err.message;
+                document.getElementById('editError').classList.remove('d-none');
+            });
+        }
+
+        function openCancelModal() {
+            bootstrap.Modal.getInstance(document.getElementById('detailsModal')).hide();
+            document.getElementById('cancelReasonInput').value = '';
+            const btnConf = document.getElementById('btnConfirmCancel');
+            btnConf.disabled = false;
+            btnConf.innerHTML = '<i class="bi bi-x-circle"></i> @L.T("Confirm Cancel")';
+            new bootstrap.Modal(document.getElementById('cancelModal')).show();
+        }
+
+        function confirmCancel() {
+            const form = document.getElementById('cancelForm');
+            if(!form.checkValidity()) { form.reportValidity(); return; }
+
+            const reason = document.getElementById('cancelReasonInput').value;
+            const resId = document.getElementById('cancelResId').value;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            const btnConf = document.getElementById('btnConfirmCancel');
+            btnConf.disabled = true;
+            btnConf.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            fetch(`@Url.Action("Cancel", "RoomReservations")/${resId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                body: JSON.stringify({ Reason: reason })
+            })
+            .then(async res => {
+                if (!res.ok) {
+                    const text = await res.text();
+                    let parsed = null;
+                    try { parsed = JSON.parse(text); } catch { /* non-JSON */ }
+                    if (parsed && parsed.message) throw new Error(parsed.message);
+                    if (res.status === 403) throw new Error('@L.T("You do not have permission to manage reservations.")');
+                    throw new Error('Error');
+                }
+                return res.json();
+            })
+            .then(res => {
+                showToast('@L.T("Reservation cancelled successfully")');
+                setTimeout(() => location.reload(), 1000);
+            })
+            .catch(err => {
+                btnConf.disabled = false;
+                btnConf.innerHTML = '<i class="bi bi-x-circle"></i> @L.T("Confirm Cancel")';
+                showToast(err.message, true);
+            });
+        }
+
+        let currentHistoryData = [];
+
+        function loadReservationHistory() {
+            const date = document.getElementById('resDate') ? document.getElementById('resDate').value : '@Model.Date.ToString("yyyy-MM-dd")';
+            fetch(`@Url.Action("ListByDate", "RoomReservations")?date=${date}`)
+            .then(res => res.json())
+            .then(res => {
+                currentHistoryData = res.data || [];
+                renderHistoryTable();
+            })
+            .catch(err => {
+                document.getElementById('historyTableBody').innerHTML = `<tr><td colspan="6" class="text-center text-danger">Error loading history</td></tr>`;
+            });
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            if(!currentHistoryData || currentHistoryData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">@L.T("No reservations found for this date.")</td></tr>`;
+                return;
+            }
+
+            const filter = document.getElementById('historyStatusFilter').value;
+            let filteredData = currentHistoryData;
+            if (filter === 'active') filteredData = currentHistoryData.filter(r => !r.isCancelled);
+            if (filter === 'cancelled') filteredData = currentHistoryData.filter(r => r.isCancelled);
+
+            if(filteredData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">@L.T("No reservations match the selected filter.")</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredData.map(r => `
+                <tr class="${r.isCancelled ? 'table-secondary text-muted' : ''}">
+                    <td class="fw-bold">${r.roomCode}</td>
+                    <td>${r.timeSlotName}</td>
+                    <td>${r.reasonText}</td>
+                    <td>${r.reservedByUserName}</td>
+                    <td><span class="badge ${r.isCancelled ? 'bg-danger' : 'bg-success'}">${r.isCancelled ? '@L.T("Cancelled")' : '@L.T("Active")'}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-light border" onclick="openDetailsModal(${r.id})"><i class="bi bi-eye"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    </script>
+}

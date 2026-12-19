@@ -1,0 +1,113 @@
+/* =====================================================================
+   RTL & sidebar refinement overrides — additive, never breaks LTR layout
+   ===================================================================== */
+
+/* ---------- Sidebar: enforce vertical column + scrollable nav ---------- */
+.sidebar {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh;
+    overflow: hidden;
+}
+.sidebar .brand,
+.sidebar .sidebar-footer { flex: 0 0 auto; }
+.sidebar .nav-main {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.18) transparent;
+}
+.sidebar .nav-main::-webkit-scrollbar { width: 6px; }
+.sidebar .nav-main::-webkit-scrollbar-track { background: transparent; }
+.sidebar .nav-main::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.1);
+    border-radius: 6px;
+}
+.sidebar .nav-main::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.2); }
+
+/* Force vertical stack — never wrap nav items horizontally */
+.sidebar .nav-main,
+.sidebar .nav.flex-column { flex-wrap: nowrap !important; }
+.sidebar .nav-main .nav-link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sidebar .nav-main .nav-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Language switch in topbar ---------- */
+.lang-switch .btn { min-width: 36px; padding: 4px 10px; font-weight: 600; font-size: 12.5px; }
+.lang-switch .btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.lang-switch .btn-outline-secondary { color: var(--text-muted); border-color: var(--border); background: var(--bg-card); }
+.lang-switch .btn-outline-secondary:hover { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-primary-soft); }
+
+/* ===================== RTL OVERRIDES ===================== */
+
+
+/* App shell: flip the row direction so sidebar sits on the right */
+html[dir="rtl"] .app-shell { direction: rtl; }
+
+/* Sidebar border flip */
+html[dir="rtl"] .sidebar {
+    border-right: 0;
+    border-left: 1px solid #E5E7EB;
+}
+
+/* Active link indicator flips to the right edge */
+html[dir="rtl"] .nav-main .nav-link.active::before {
+    left: auto;
+    right: -10px;
+    border-radius: 3px 0 0 3px;
+}
+
+/* Form helpers: keep text inputs LTR for emails / URLs / numbers */
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="url"],
+html[dir="rtl"] input[type="number"],
+html[dir="rtl"] input[type="time"],
+html[dir="rtl"] input[type="date"],
+html[dir="rtl"] input[type="password"],
+html[dir="rtl"] .text-uppercase,
+html[dir="rtl"] code,
+html[dir="rtl"] .code-badge,
+html[dir="rtl"] .clock,
+html[dir="rtl"] .badge-status { direction: ltr; text-align: start; unicode-bidi: plaintext; }
+
+/* Tables and progress bars stay readable */
+html[dir="rtl"] .modern-table th,
+html[dir="rtl"] .modern-table td { text-align: right; }
+html[dir="rtl"] .modern-table th.text-end,
+html[dir="rtl"] .modern-table td.text-end { text-align: left !important; }
+html[dir="rtl"] .modern-table th.text-center,
+html[dir="rtl"] .modern-table td.text-center { text-align: center !important; }
+
+/* Bootstrap utility flips that don't auto-flip */
+html[dir="rtl"] .me-1 { margin-right: 0 !important; margin-left: .25rem !important; }
+html[dir="rtl"] .me-2 { margin-right: 0 !important; margin-left: .5rem !important; }
+html[dir="rtl"] .me-3 { margin-right: 0 !important; margin-left: 1rem !important; }
+html[dir="rtl"] .ms-1 { margin-left: 0 !important; margin-right: .25rem !important; }
+html[dir="rtl"] .ms-2 { margin-left: 0 !important; margin-right: .5rem !important; }
+html[dir="rtl"] .ms-3 { margin-left: 0 !important; margin-right: 1rem !important; }
+
+/* Dropdown alignment */
+html[dir="rtl"] .dropdown-menu { text-align: right; }
+
+/* Modal close button stays at far end */
+html[dir="rtl"] .modal-header .btn-close { margin-right: auto; margin-left: 0; }
+
+/* Topbar right section: keep inline-flex order natural in RTL */
+html[dir="rtl"] .topbar-right { flex-direction: row; }
+
+/* Forms */
+html[dir="rtl"] .form-check { padding-right: 1.5em; padding-left: 0; }
+html[dir="rtl"] .form-check .form-check-input { float: right; margin-right: -1.5em; margin-left: 0; }
+html[dir="rtl"] .form-switch .form-check-input { margin-left: .5em; }

@@ -1,0 +1,30 @@
+@{
+    ViewData["Title"] = L.T("Workflow Repair");
+}
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card border-warning shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-tools me-2"></i>@L.T("Workflow Data Repair")</h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <strong>@L.T("Info"):</strong> @L.T("This tool will convert any active timetable approval requests from the old Parallel format to the new Sequential format.")
+                    </div>
+                    <p>@L.T("It performs the following actions:")</p>
+                    <ul>
+                        <li>@L.T("If a request is Pending for all roles, it leaves Head as Pending and changes Quality and Dean to Waiting.")</li>
+                        <li>@L.T("If Head has Approved, but Quality and Dean are Pending, it changes Dean to Waiting.")</li>
+                    </ul>
+                    <form asp-action="RunRepair" method="post">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-play-fill me-1"></i> @L.T("Run Repair")
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

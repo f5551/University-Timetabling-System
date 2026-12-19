@@ -1,0 +1,140 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model DashboardIndexDto
+@{
+    var s = Model.ApprovalReviewerSummary!;
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card kpi-card bg-primary text-white border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="mb-2 opacity-75">@L.T("Pending Reviews")</h6>
+                <h3 class="mb-0">@s.PendingReviews</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi-card bg-success text-white border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="mb-2 opacity-75">@L.T("Approved by Me")</h6>
+                <h3 class="mb-0">@s.ApprovedByMe</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi-card bg-danger text-white border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="mb-2 opacity-75">@L.T("Rejected by Me")</h6>
+                <h3 class="mb-0">@s.RejectedByMe</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card kpi-card bg-light border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">@L.T("Recent Submissions")</h6>
+                <h3 class="mb-0 text-dark">@s.RecentSubmissions</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (s.CriticalConflicts.HasValue)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="p-3 border rounded border-danger bg-danger bg-opacity-10 text-danger text-center">
+                <h4 class="mb-0 fw-bold">@s.CriticalConflicts</h4>
+                <span class="small">@L.T("Critical Conflicts")</span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 border rounded border-warning bg-warning bg-opacity-10 text-dark text-center">
+                <h4 class="mb-0 fw-bold">@s.TimetablesWithWarnings</h4>
+                <span class="small">@L.T("Timetables with Warnings")</span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 border rounded bg-light text-center">
+                <h4 class="mb-0 fw-bold">@s.UnscheduledSessions</h4>
+                <span class="small text-muted">@L.T("Unscheduled Sessions")</span>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white pb-0 border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0">@L.T("My Approval Queue Preview")</h5>
+        @inject UniversityTimetablingSystem.Infrastructure.Services.IPermissionService PermSvc
+        @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Approvals.ViewMyQueue") || await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Timetables.Approve"))
+        {
+            <a href="/Timetables/MyApprovalQueue" class="btn btn-sm btn-primary">@L.T("Open My Approval Queue")</a>
+        }
+    </div>
+    <div class="card-body px-4">
+        @if (!s.MyApprovalQueuePreview.Any())
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-check-all fs-1 d-block mb-3 opacity-50"></i>
+                <h5>@L.T("No pending approvals")</h5>
+                <p>@L.T("You're all caught up! There are no timetables waiting for your review.")</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive mt-3">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>@L.T("Program")</th>
+                            <th>@L.T("Semester")</th>
+                            <th>@L.T("Submitted")</th>
+                            <th>@L.T("Progress")</th>
+                            <th>@L.T("Issues")</th>
+                            <th>@L.T("Action")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in s.MyApprovalQueuePreview)
+                        {
+                            <tr>
+                                <td class="fw-bold">@t.ProgramName</td>
+                                <td>@t.SemesterName</td>
+                                <td>@t.SubmittedAt.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div class="progress-bar bg-success" style="width: @t.OverallProgress%"></div>
+                                        </div>
+                                        <span class="small">@t.OverallProgress%</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (t.ConflictsCount > 0)
+                                    {
+                                        <span class="badge bg-danger">@t.ConflictsCount @L.T("Conflicts")</span>
+                                    }
+                                    @if (t.UnscheduledCount > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark">@t.UnscheduledCount @L.T("Unscheduled")</span>
+                                    }
+                                    @if (t.ConflictsCount == 0 && t.UnscheduledCount == 0)
+                                    {
+                                        <span class="badge bg-success"><i class="bi bi-check"></i> @L.T("Clean")</span>
+                                    }
+                                </td>
+                                <td>
+                                    <a href="/Timetables/Details/@t.TimetableId" class="btn btn-sm btn-outline-primary">@L.T("Review")</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+
+

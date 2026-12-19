@@ -1,0 +1,221 @@
+-- =====================================================================
+-- University Timetabling System — Schema (SQL Server)
+-- Use this only if you prefer to create the database manually instead of
+-- running EF Core migrations. Otherwise use Package Manager Console:
+--   PM> Update-Database
+-- =====================================================================
+
+IF DB_ID('UniversityTimetablingDb') IS NULL
+    CREATE DATABASE UniversityTimetablingDb;
+GO
+USE UniversityTimetablingDb;
+GO
+
+CREATE TABLE Users (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Username NVARCHAR(100) NOT NULL UNIQUE,
+    PasswordHash NVARCHAR(255) NOT NULL,
+    Salt NVARCHAR(64) NOT NULL,
+    FullName NVARCHAR(150) NULL,
+    Email NVARCHAR(150) NULL,
+    Role INT NOT NULL DEFAULT 0,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Colleges (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    Description NVARCHAR(500) NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Departments (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    CollegeId INT NOT NULL FOREIGN KEY REFERENCES Colleges(Id),
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Programs (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    DepartmentId INT NOT NULL FOREIGN KEY REFERENCES Departments(Id),
+    DurationYears INT NOT NULL DEFAULT 4,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Buildings (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    FloorsCount INT NOT NULL DEFAULT 1,
+    Description NVARCHAR(500) NULL,
+    Location NVARCHAR(200) NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Rooms (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(30) NOT NULL UNIQUE,
+    Capacity INT NOT NULL,
+    Type INT NOT NULL DEFAULT 0,
+    Building NVARCHAR(100) NULL,
+    BuildingId INT NULL FOREIGN KEY REFERENCES Buildings(Id),
+    Floor INT NOT NULL DEFAULT 0,
+    RoomNumber NVARCHAR(20) NULL,
+    HasProjector BIT NOT NULL DEFAULT 0,
+    HasComputers BIT NOT NULL DEFAULT 0,
+    HasWhiteboard BIT NOT NULL DEFAULT 1,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Semesters (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Type INT NOT NULL DEFAULT 0,
+    AcademicYear NVARCHAR(20) NOT NULL,
+    StartDate DATETIME2 NOT NULL,
+    EndDate DATETIME2 NOT NULL,
+    Status INT NOT NULL DEFAULT 0,
+    IsCurrent BIT NOT NULL DEFAULT 0,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Courses (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    LectureHours INT NOT NULL DEFAULT 3,
+    LabHours INT NOT NULL DEFAULT 0,
+    SessionsPerWeek INT NOT NULL DEFAULT 2,
+    LabSessionsPerWeek INT NOT NULL DEFAULT 0,
+    SessionDurationMinutes INT NOT NULL DEFAULT 90,
+    Type INT NOT NULL DEFAULT 0,
+    ProgramId INT NULL FOREIGN KEY REFERENCES Programs(Id),
+    SemesterId INT NULL FOREIGN KEY REFERENCES Semesters(Id),
+    AssignedInstructorId INT NULL,
+    RequiresProjector BIT NOT NULL DEFAULT 0,
+    RequiresComputers BIT NOT NULL DEFAULT 0,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE CourseGroups (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CourseId INT NOT NULL FOREIGN KEY REFERENCES Courses(Id) ON DELETE CASCADE,
+    GroupId INT NOT NULL, -- FK added after Groups table creation
+    UNIQUE (CourseId, GroupId)
+);
+
+CREATE TABLE CoursePrograms (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CourseId INT NOT NULL FOREIGN KEY REFERENCES Courses(Id) ON DELETE CASCADE,
+    ProgramId INT NOT NULL FOREIGN KEY REFERENCES Programs(Id) ON DELETE CASCADE,
+    UNIQUE (CourseId, ProgramId)
+);
+
+CREATE TABLE CourseInstructors (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CourseId INT NOT NULL FOREIGN KEY REFERENCES Courses(Id) ON DELETE CASCADE,
+    InstructorId INT NOT NULL, -- FK added after Instructors table creation
+    UNIQUE (CourseId, InstructorId)
+);
+
+CREATE TABLE Instructors (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    NameAr NVARCHAR(150) NOT NULL,
+    NameEn NVARCHAR(150) NOT NULL,
+    Code NVARCHAR(30) NOT NULL UNIQUE,
+    Email NVARCHAR(150) NULL,
+    Phone NVARCHAR(50) NULL,
+    Title NVARCHAR(100) NULL,
+    DepartmentId INT NULL FOREIGN KEY REFERENCES Departments(Id),
+    MaxHoursPerWeek INT NOT NULL DEFAULT 20,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE TimeSlots (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(50) NOT NULL,
+    StartTime TIME NOT NULL,
+    EndTime TIME NOT NULL,
+    OrderIndex INT NOT NULL DEFAULT 0,
+    IsActive BIT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE InstructorAvailability (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    InstructorId INT NOT NULL FOREIGN KEY REFERENCES Instructors(Id) ON DELETE CASCADE,
+    Day INT NOT NULL,
+    TimeSlotId INT NOT NULL FOREIGN KEY REFERENCES TimeSlots(Id),
+    IsAvailable BIT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE Groups (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(100) NOT NULL,
+    Code NVARCHAR(20) NOT NULL UNIQUE,
+    ProgramId INT NULL FOREIGN KEY REFERENCES Programs(Id),
+    SemesterId INT NULL FOREIGN KEY REFERENCES Semesters(Id),
+    Year INT NOT NULL DEFAULT 1,
+    Section INT NOT NULL DEFAULT 1,
+    StudentsCount INT NOT NULL DEFAULT 0,
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Timetables (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(200) NOT NULL,
+    SemesterId INT NOT NULL FOREIGN KEY REFERENCES Semesters(Id),
+    Status INT NOT NULL DEFAULT 0,
+    Notes NVARCHAR(1000) NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE ScheduleEntries (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    TimetableId INT NOT NULL FOREIGN KEY REFERENCES Timetables(Id) ON DELETE CASCADE,
+    CourseId INT NOT NULL FOREIGN KEY REFERENCES Courses(Id),
+    InstructorId INT NOT NULL FOREIGN KEY REFERENCES Instructors(Id),
+    RoomId INT NOT NULL FOREIGN KEY REFERENCES Rooms(Id),
+    GroupId INT NOT NULL FOREIGN KEY REFERENCES Groups(Id),
+    TimeSlotId INT NOT NULL FOREIGN KEY REFERENCES TimeSlots(Id),
+    Day INT NOT NULL,
+    HasConflict BIT NOT NULL DEFAULT 0,
+    ConflictNotes NVARCHAR(MAX) NULL
+);
+
+CREATE TABLE ActivityLogs (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Username NVARCHAR(100) NULL,
+    Action NVARCHAR(100) NOT NULL,
+    Entity NVARCHAR(100) NULL,
+    EntityId INT NULL,
+    Details NVARCHAR(2000) NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- Add late foreign keys
+ALTER TABLE CourseGroups ADD CONSTRAINT FK_CourseGroups_Groups FOREIGN KEY (GroupId) REFERENCES Groups(Id) ON DELETE CASCADE;
+ALTER TABLE CourseInstructors ADD CONSTRAINT FK_CourseInstructors_Instructors FOREIGN KEY (InstructorId) REFERENCES Instructors(Id) ON DELETE CASCADE;
+
+GO

@@ -1,0 +1,105 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-4 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-rocket-takeoff"></i></span>
+            @L.T("Quick Start")
+        </h2>
+        
+        <p class="lead text-secondary mb-5">Welcome to the University Timetabling System. Whether you are an Administrator, an Academic Coordinator, or a Reviewer, this guide will help you navigate your specific workflow efficiently.</p>
+
+        <h4 class="fw-bold mb-4 text-dark border-bottom pb-2">@L.T("Most Common Tasks")</h4>
+        
+        <div class="row g-4 mb-5">
+            <div class="col-md-6">
+                <div class="card h-100 border-0 bg-light rounded-4 help-image-thumbnail" onclick="goToTab('tab-create-timetable')">
+                    <div class="card-body p-4 position-relative overflow-hidden">
+                        <div class="position-absolute top-0 end-0 opacity-25 p-3 pe-none"><i class="bi bi-calendar-plus display-4 text-primary"></i></div>
+                        <h5 class="fw-bold text-primary mb-3"><i class="bi bi-calendar-plus me-2"></i> @L.T("Create a Timetable")</h5>
+                        <p class="text-secondary mb-0">Learn how to select a program, semester, and configure time slots to start drafting a timetable from scratch.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card h-100 border-0 bg-light rounded-4 help-image-thumbnail" onclick="goToTab('tab-readiness')">
+                    <div class="card-body p-4 position-relative overflow-hidden">
+                        <div class="position-absolute top-0 end-0 opacity-25 p-3 pe-none"><i class="bi bi-shield-check display-4 text-success"></i></div>
+                        <h5 class="fw-bold text-success mb-3"><i class="bi bi-shield-check me-2"></i> @L.T("Fix Readiness Issues")</h5>
+                        <p class="text-secondary mb-0">Check your academic data for conflicts, missing parameters, and ensure everything is perfect before running the generator.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100 border-0 bg-light rounded-4 help-image-thumbnail" onclick="goToTab('tab-lab-split')">
+                    <div class="card-body p-4 position-relative overflow-hidden">
+                        <div class="position-absolute top-0 end-0 opacity-25 p-3 pe-none"><i class="bi bi-diagram-3 display-4 text-warning"></i></div>
+                        <h5 class="fw-bold text-warning mb-3"><i class="bi bi-diagram-3 me-2"></i> @L.T("Split Lab Groups")</h5>
+                        <p class="text-secondary mb-0">Learn how the system automatically divides large groups into smaller lab subgroups based on room capacities.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100 border-0 bg-light rounded-4 help-image-thumbnail" onclick="goToTab('tab-approval')">
+                    <div class="card-body p-4 position-relative overflow-hidden">
+                        <div class="position-absolute top-0 end-0 opacity-25 p-3 pe-none"><i class="bi bi-check-all display-4 text-info"></i></div>
+                        <h5 class="fw-bold text-info mb-3"><i class="bi bi-check-all me-2"></i> @L.T("Submit for Approval")</h5>
+                        <p class="text-secondary mb-0">Understand the structured approval matrix involving the Dean, Head of Department, and Quality Officer roles.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h4 class="fw-bold mb-4 text-dark border-bottom pb-2">@L.T("Getting Started by Role")</h4>
+        
+        <div class="row g-4">
+            <div class="col-12">
+                <div class="d-flex align-items-start p-4 border rounded-4 bg-white shadow-sm hover-elevate transition-all">
+                    <div class="bg-secondary bg-opacity-10 text-secondary rounded p-3 me-4 shadow-sm"><i class="bi bi-shield-lock fs-3"></i></div>
+                    <div>
+                        <h5 class="fw-bold mb-2">@L.T("System Administrator")</h5>
+                        <p class="text-secondary mb-2">You have full control over the system's global configuration and user management.</p>
+                        <p class="small text-muted mb-0">
+                            <strong>@L.T("Key Areas:")</strong> 
+                            <a href="#" onclick="goToTab('tab-users')" class="text-decoration-none mx-1 text-primary fw-medium">Roles & Permissions</a> &bull; 
+                            <a href="#" onclick="goToTab('tab-settings')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Settings Center")</a> &bull; 
+                            <a href="#" onclick="goToTab('tab-rooms')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Room Configurations")</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-12">
+                <div class="d-flex align-items-start p-4 border rounded-4 bg-white shadow-sm hover-elevate transition-all">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded p-3 me-4 shadow-sm"><i class="bi bi-briefcase fs-3"></i></div>
+                    <div>
+                        <h5 class="fw-bold mb-2">@L.T("Academic Coordinator")</h5>
+                        <p class="text-secondary mb-2">You are responsible for creating, generating, and refining the actual schedules for your departments.</p>
+                        <p class="small text-muted mb-0">
+                            <strong>@L.T("Key Areas:")</strong> 
+                            <a href="#" onclick="goToTab('tab-create-timetable')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Creating Timetables")</a> &bull; 
+                            <a href="#" onclick="goToTab('tab-readiness')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Readiness Checks")</a> &bull; 
+                            <a href="#" onclick="goToTab('tab-generate')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Generating")</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-12">
+                <div class="d-flex align-items-start p-4 border rounded-4 bg-white shadow-sm hover-elevate transition-all">
+                    <div class="bg-success bg-opacity-10 text-success rounded p-3 me-4 shadow-sm"><i class="bi bi-person-check fs-3"></i></div>
+                    <div>
+                        <h5 class="fw-bold mb-2">Dean / Head of Department / Quality Officer</h5>
+                        <p class="text-secondary mb-2">You are the gatekeepers. You must review and approve generated timetables before they are published.</p>
+                        <p class="small text-muted mb-0">
+                            <strong>@L.T("Key Areas:")</strong> 
+                            <a href="#" onclick="goToTab('tab-approval')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("Approval Workflow")</a> &bull; 
+                            <a href="#" onclick="goToTab('tab-my-approval')" class="text-decoration-none mx-1 text-primary fw-medium">@L.T("My Approval Queue")</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

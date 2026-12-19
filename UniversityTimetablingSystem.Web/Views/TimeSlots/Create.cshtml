@@ -1,0 +1,14 @@
+@model TimeSlot
+@{ ViewData["Title"] = L.T("Add Time Slot"); }
+<div class="page-header"><h1 class="page-title">@L.T("Add Time Slot")</h1></div>
+<div class="card"><div class="card-body"><form asp-action="Create" method="post">
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+<div class="row g-3">
+<div class="col-md-4"><label class="form-label">@L.T("Name")</label><input asp-for="Name" class="form-control" placeholder="08:00 - 09:30" /></div>
+<div class="col-md-2"><label class="form-label">@L.T("Order")</label><input asp-for="OrderIndex" type="number" class="form-control" /></div>
+<div class="col-md-3"><label class="form-label">@L.T("Start Time")</label><input asp-for="StartTime" type="time" class="form-control" /></div>
+<div class="col-md-3"><label class="form-label">@L.T("End Time")</label><input asp-for="EndTime" type="time" class="form-control" /></div>
+<div class="col-md-12"><div class="form-check"><input class="form-check-input" asp-for="IsActive" /><label class="form-check-label">@L.T("Active")</label></div></div>
+</div>
+<div class="mt-4"><button class="btn btn-accent">@L.T("Save")</button> <a asp-action="Index" class="btn btn-outline-secondary">@L.T("Cancel")</a></div>
+</form></div></div>

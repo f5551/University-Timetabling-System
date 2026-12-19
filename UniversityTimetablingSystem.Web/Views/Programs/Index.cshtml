@@ -1,0 +1,176 @@
+@model EntityReportSummary
+@{
+  ViewData["Title"] = L.T("Programs");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+  var q = (string?)ViewBag.Q;
+  var selStatus = (string?)ViewBag.SelectedStatus;
+  var selActive = (string?)ViewBag.SelectedActive;
+  var selDepartmentId = (int?)ViewBag.SelectedDepartmentId;
+  var onlyIssues = (bool)(ViewBag.OnlyIssues ?? false);
+  var depts = (IEnumerable<dynamic>?)ViewBag.Departments ?? Enumerable.Empty<dynamic>();
+
+  var rows = Model.Rows.AsEnumerable();
+  if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.Code + " " + r.NameEn + " " + r.NameAr + " " + r.ParentEn + " " + r.SubParentEn).Contains(q, StringComparison.OrdinalIgnoreCase));
+  if (!string.IsNullOrWhiteSpace(selStatus)) rows = rows.Where(r => string.Equals(r.Status, selStatus, StringComparison.OrdinalIgnoreCase));
+  if (selActive == "true") rows = rows.Where(r => r.IsActive);
+  if (selActive == "false") rows = rows.Where(r => !r.IsActive);
+  if (onlyIssues) rows = rows.Where(r => r.IssuesCount > 0 || r.ConflictsCount > 0);
+  if (selDepartmentId.HasValue && selDepartmentId.Value > 0)
+  {
+    var dept = depts.FirstOrDefault(d => (int)d.Id == selDepartmentId.Value);
+    if (dept != null) { string nameEn = dept.NameEn; rows = rows.Where(r => r.SubParentEn != null && r.SubParentEn.Trim().Equals(nameEn.Trim(), StringComparison.OrdinalIgnoreCase)); }
+  }
+  var visible = rows.ToList();
+  var withIssues = visible.Count(r => r.IssuesCount > 0 || r.ConflictsCount > 0);
+
+  var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+  var canUnlink = await PermissionService.HasPermissionAsync(currentUserId, "Programs.Unlink");
+}
+<div class="page-header">
+  <div><h1 class="page-title"><i class="bi bi-mortarboard text-warning"></i> @L.T("Programs")</h1>
+    <div class="page-subtitle">@L.T("Academic Programs")</div></div>
+  @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-bs-toggle="modal" data-bs-target="#programModal" data-form="programForm">
+    <i class="bi bi-plus-lg"></i> @L.T("Add Program")
+  </button> }
+</div>
+
+<div class="readiness-grid mb-3">
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-mortarboard"></i></div>
+    <div class="kpi-body"><div class="kpi-label">@L.T("Total Programs")</div><div class="kpi-value">@Model.Total</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-success"><i class="bi bi-check2-circle"></i></div>
+    <div class="kpi-body"><div class="kpi-label">@L.T("Active Programs")</div><div class="kpi-value">@Model.Active</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-warning"><i class="bi bi-exclamation-triangle"></i></div>
+    <div class="kpi-body"><div class="kpi-label">@L.T("With Issues")</div><div class="kpi-value">@withIssues</div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Search by code, name...")" /></div></div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Department")</label>
+        <select class="form-select form-select-sm" name="departmentId">
+          <option value="">@L.T("All departments")</option>
+          @foreach (var d in depts) {
+            <option value="@d.Id" selected="@(selDepartmentId == (int)d.Id)">@d.NameEn (@d.Code)</option>
+          }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">@L.T("All status")</option>
+          @foreach (var st in new[] { "Ready", "Has Conflicts", "Incomplete Schedule", "Needs Data", "Inactive" }) {
+            <option value="@st" selected="@(string.Equals(selStatus, st, StringComparison.OrdinalIgnoreCase))">@L.T(st)</option>
+          }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1">
+        <label class="form-check d-flex align-items-center small mt-3 ms-1">
+          <input class="form-check-input me-2" type="checkbox" name="onlyIssues" value="true" @(onlyIssues ? "checked" : "") />
+          @L.T("Issues")
+        </label></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive"><table class="table modern-table mb-0 align-middle">
+    <thead><tr>
+      <th style="width:32px"></th>
+      <th>@L.T("Program")</th>
+      <th>@L.T("Department")</th>
+      <th class="text-center">@L.T("Years")</th>
+      <th class="text-center">@L.T("Courses")</th>
+      <th class="text-center">@L.T("Groups")</th>
+      <th>@L.T("Status")</th>
+      <th class="text-end">@L.T("Actions")</th>
+    </tr></thead>
+    <tbody>
+      @if (!visible.Any()) {
+        <tr><td colspan="8"><div class="empty-state"><div class="empty-icon"><i class="bi bi-mortarboard"></i></div>
+          <div class="empty-title">@L.T("No programs match your filters")</div><div class="empty-sub">@L.T("Try clearing filters or click Add Program to create one.")</div></div></td></tr>
+      }
+      @foreach (var r in visible) {
+        var st = r.Status.Replace(" ", "").ToLower();
+        <tr class="row-main" data-id="@r.Id">
+          <td><button type="button" class="btn btn-sm btn-link p-0 toggle-btn" data-id="@r.Id" data-url="/Programs/DetailsPanel/@r.Id"><i class="bi bi-chevron-down"></i></button></td>
+          <td><div class="college-cell"><div class="college-name">@r.NameEn</div><div class="college-name-ar text-muted">@r.NameAr</div><span class="code-badge"><i class="bi bi-hash"></i>@r.Code</span></div></td>
+          <td><div class="fw-semibold small">@r.SubParentEn</div><div class="text-muted" style="font-size:11.5px">@r.ParentEn</div></td>
+          <td class="text-center">@r.Extras.GetValueOrDefault("Years")</td>
+          <td class="text-center">@r.CoursesCount</td>
+          <td class="text-center">@r.GroupsCount</td>
+          <td><span class="badge-status badge-@st">@L.T(r.Status)</span> @if (!r.IsActive) { <span class="badge-status badge-muted ms-1">@L.T("Inactive")</span> }</td>
+          <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@r.Id" data-url="/Programs/DetailsPanel/@r.Id" data-bs-toggle="tooltip" title="@L.T("View")"><i class="bi bi-eye"></i></button>
+            @if(canManage) {
+            <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-id="@r.Id" data-form="programForm" data-modal="#programModal" data-get-url="/Programs/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+            <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T(r.IsActive ? "Deactivate" : "Activate") @r.NameEn?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+            @if(canUnlink) {
+            <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Programs/UnlinkInfo/@r.Id" data-confirm-url="/Programs/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+            }
+            @if (r.CanDelete) {
+              <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete") @r.NameEn? @L.T("This action cannot be undone.")');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+            } else {
+              <button class="btn btn-sm btn-soft-danger" disabled data-bs-toggle="tooltip" title="@L.T("Has linked data -- cannot delete.")"><i class="bi bi-trash"></i></button>
+            }
+          }
+          </td>
+        </tr>
+        <tr class="row-detail d-none" data-id="@r.Id"><td colspan="8" class="p-0"><div class="detail-target"></div></td></tr>
+      }
+    </tbody>
+  </table></div>
+</div>
+
+<div class="modal fade" id="programModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <form asp-action="Save" method="post" id="programForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()<input type="hidden" name="Id" />
+      <div class="modal-header">
+        <div><h5 class="modal-title"><i class="bi bi-mortarboard"></i> <span class="lbl-add">@L.T("Add Program")</span><span class="lbl-edit d-none">@L.T("Edit Program")</span></h5>
+          <div class="text-muted small">@L.T("Create or edit an academic program.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-4"><label class="form-label">@L.T("Code") <span class="text-danger">*</span></label>
+            <input class="form-control text-uppercase" name="Code" maxlength="20" placeholder="CS, IS" required data-uppercase-no-space />
+            <div class="invalid-feedback">@L.T("Code is required.")</div></div>
+          <div class="col-md-8"><label class="form-label">@L.T("English Name") <span class="text-danger">*</span></label>
+            <input class="form-control" name="NameEn" maxlength="150" required /><div class="invalid-feedback">@L.T("English name is required.")</div></div>
+          <div class="col-md-8"><label class="form-label">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+            <input class="form-control" name="NameAr" maxlength="150" dir="rtl" required /><div class="invalid-feedback">@L.T("Arabic name is required.")</div></div>
+          <div class="col-md-4"><label class="form-label">@L.T("Status")</label>
+            <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+              <input type="hidden" name="IsActive" value="false" /><label class="form-check-label">@L.T("Active")</label></div></div>
+          <div class="col-md-8"><label class="form-label">@L.T("Department") <span class="text-danger">*</span></label>
+            <select class="form-select" name="DepartmentId" required>
+              <option value="">-- @L.T("Select department") --</option>
+              @foreach (var d in depts) { <option value="@d.Id">@d.NameEn (@d.Code) -- @d.NameAr</option> }
+            </select><div class="invalid-feedback">@L.T("Please select a department.")</div></div>
+          <div class="col-md-4"><label class="form-label">@L.T("Duration (Years)") <span class="text-danger">*</span></label>
+            <input type="number" min="1" max="8" class="form-control" name="DurationYears" value="4" required data-arabic-digits />
+            <div class="invalid-feedback">@L.T("Between 1 and 8.")</div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="submit" class="btn btn-accent btn-save"><span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save")</span><span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span></button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+@section Scripts { <script src="~/js/entity-modal.js" asp-append-version="true"></script> }
+
+

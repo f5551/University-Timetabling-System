@@ -1,0 +1,74 @@
+@using UniversityTimetablingSystem.Domain.Entities
+@using UniversityTimetablingSystem.Domain.Enums
+@{
+    var instructor = (Instructor)ViewBag.Instructor;
+    var slots = (List<TimeSlot>)ViewBag.TimeSlots;
+    var available = (HashSet<string>)ViewBag.Available;
+    var days = new[] {
+        DayOfWeekEnum.Saturday, DayOfWeekEnum.Sunday, DayOfWeekEnum.Monday,
+        DayOfWeekEnum.Tuesday, DayOfWeekEnum.Wednesday, DayOfWeekEnum.Thursday
+    };
+}
+<form asp-action="SaveAvailability" asp-controller="Instructors" method="post" id="availabilityForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="instructorId" value="@instructor.Id" />
+    @if (slots == null || !slots.Any())
+    {
+        <div class="alert alert-warning mb-0"><i class="bi bi-exclamation-triangle"></i> No active time slots configured. Please add time slots first under <strong>@L.T("Time Slots")</strong>.</div>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+            <div class="text-muted small"><i class="bi bi-info-circle"></i> Check the cells where <strong>@instructor.NameEn</strong> is available to teach.</div>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-soft" id="availSelectAll"><i class="bi bi-check2-square"></i> @L.T("Select All")</button>
+                <button type="button" class="btn btn-soft" id="availClearAll"><i class="bi bi-square"></i> @L.T("Clear All")</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table modern-table mb-0 align-middle text-center" style="font-size:12.5px">
+                <thead>
+                    <tr>
+                        <th class="text-start" style="min-width:160px">@L.T("Time Slot")</th>
+                        @foreach (var d in days) { <th>@d</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in slots)
+                    {
+                        <tr>
+                            <td class="text-start">
+                                <div class="fw-semibold">@s.Name</div>
+                                <div class="text-muted small">@s.StartTime.ToString(@"hh\:mm") - @s.EndTime.ToString(@"hh\:mm")</div>
+                            </td>
+                            @foreach (var d in days)
+                            {
+                                var key = $"{(int)d}_{s.Id}";
+                                var isOn = available != null && available.Contains(key);
+                                <td>
+                                    <div class="form-check d-inline-flex m-0">
+                                        <input class="form-check-input avail-cell" type="checkbox" name="cells" value="@key" @(isOn ? "checked" : "") />
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top">
+            <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+            <button type="submit" class="btn btn-accent"><i class="bi bi-check2"></i> @L.T("Save Availability")</button>
+        </div>
+    }
+</form>
+<script>
+(function(){
+    var form = document.getElementById('availabilityForm');
+    if (!form) return;
+    var sel = document.getElementById('availSelectAll'), clr = document.getElementById('availClearAll');
+    if (sel) sel.addEventListener('click', function(){ form.querySelectorAll('.avail-cell').forEach(function(c){ c.checked = true; }); });
+    if (clr) clr.addEventListener('click', function(){ form.querySelectorAll('.avail-cell').forEach(function(c){ c.checked = false; }); });
+})();
+</script>
+

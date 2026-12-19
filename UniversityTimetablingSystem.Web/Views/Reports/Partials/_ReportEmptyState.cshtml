@@ -1,0 +1,13 @@
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var title = ViewData["EmptyTitle"]?.ToString() ?? L.T("No report data found");
+    var message = ViewData["EmptyMessage"]?.ToString() ?? L.T("Please select filters and click Apply Filters to generate the report.");
+    var icon = ViewData["EmptyIcon"]?.ToString() ?? "bi-info-circle-fill";
+}
+<div class="alert alert-info d-flex align-items-center mt-3 no-print">
+    <i class="bi @icon me-3 fs-3"></i>
+    <div>
+        <strong>@title</strong>
+        <div class="small mt-1">@message</div>
+    </div>
+</div>

@@ -1,0 +1,123 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model DashboardIndexDto
+@{
+    var s = Model.ProgramOfficerSummary!;
+}
+
+@if (!s.HasLinkedPrograms)
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-diagram-3 fs-1 d-block mb-3 text-muted"></i>
+            <h4>@L.T("No program is linked to this account")</h4>
+            <p class="text-muted">@L.T("Please contact your system administrator to assign you a department or program.")</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-primary text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("Programs I Manage")</h6>
+                    <h3 class="mb-0">@s.ProgramsIManage</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-info text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("Courses")</h6>
+                    <h3 class="mb-0">@s.Courses</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-success text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("Student Groups")</h6>
+                    <h3 class="mb-0">@s.StudentGroups</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-light text-dark border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="text-muted mb-2">@L.T("Timetables")</h6>
+                    <h3 class="mb-0">@s.Timetables</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Program Readiness")</h5>
+                </div>
+                <div class="card-body px-4">
+                    <ul class="list-group list-group-flush mt-2">
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <i class="bi bi-person-x text-danger me-2"></i>
+                                <span>@L.T("Courses without instructor")</span>
+                            </div>
+                            <span class="badge bg-danger rounded-pill">@s.CoursesWithoutInstructor</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <i class="bi bi-people text-warning me-2"></i>
+                                <span>@L.T("Courses without linked groups")</span>
+                            </div>
+                            <span class="badge bg-warning text-dark rounded-pill">@s.CoursesWithoutLinkedGroups</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <i class="bi bi-graph-up-arrow text-info me-2"></i>
+                                <span>@L.T("Groups with high load")</span>
+                            </div>
+                            <span class="badge bg-info rounded-pill">@s.GroupsWithHighLoad</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-bottom-0">
+                            <div>
+                                <i class="bi bi-calendar-x text-secondary me-2"></i>
+                                <span>@L.T("Timetables needing attention")</span>
+                            </div>
+                            <span class="badge bg-secondary rounded-pill">@s.TimetablesNeedingAttention</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Quick Actions")</h5>
+                </div>
+                <div class="card-body px-4">
+                    <div class="d-grid gap-2 mt-2">
+                        @inject UniversityTimetablingSystem.Infrastructure.Services.IPermissionService PermSvc
+                        @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Courses.Manage") || await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Courses.View"))
+                        {
+                            <a href="/Courses" class="btn btn-outline-secondary text-start"><i class="bi bi-book me-2"></i> @L.T("Manage Courses")</a>
+                        }
+                        @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Groups.Manage") || await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Groups.View"))
+                        {
+                            <a href="/Groups" class="btn btn-outline-secondary text-start"><i class="bi bi-people me-2"></i> @L.T("Manage Student Groups")</a>
+                        }
+                        @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Timetables.View"))
+                        {
+                            <a href="/Timetables" class="btn btn-outline-primary text-start"><i class="bi bi-calendar-week me-2"></i> @L.T("Timetables")</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+

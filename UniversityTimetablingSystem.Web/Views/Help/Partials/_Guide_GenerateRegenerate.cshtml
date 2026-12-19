@@ -1,0 +1,74 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-info d-flex align-items-center">
+            <span class="bg-info text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-cpu"></i></span>
+            @L.T("Generating Timetables")
+        </h2>
+        <p class="lead text-secondary mb-5">The core scheduling engine automatically processes millions of combinations to distribute sessions across days, time slots, rooms, and instructors optimally.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Understanding the Output")</h4>
+                <p class="text-secondary lh-lg mb-4">When you click <strong>@L.T("Generate")</strong>, the algorithm evaluates constraints to find the best fit. It prioritizes zero hard-constraint violations.</p>
+                
+                <div class="card border-0 bg-light rounded-4 p-4 mb-5">
+                    <h6 class="fw-bold text-dark mb-3 border-bottom pb-2">@L.T("Key Constraints Evaluated")</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2 d-flex align-items-start"><i class="bi bi-person-bounding-box text-primary me-2 mt-1"></i> <span class="text-secondary">@L.T("Room capacities vs Student Group sizes.")</span></li>
+                                <li class="mb-2 d-flex align-items-start"><i class="bi bi-door-open text-primary me-2 mt-1"></i> <span class="text-secondary">Room Types matching course requirements (e.g., Theory = Lecture Hall).</span></li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2 d-flex align-items-start"><i class="bi bi-person-video3 text-primary me-2 mt-1"></i> <span class="text-secondary">@L.T("Instructor availability (preventing double booking).")</span></li>
+                                <li class="mb-2 d-flex align-items-start"><i class="bi bi-people text-primary me-2 mt-1"></i> <span class="text-secondary">@L.T("Student Group availability (preventing overlap).")</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Generation Results")</h4>
+                <div class="d-flex flex-column gap-3 mb-5">
+                    <div class="d-flex align-items-center p-3 bg-white border border-success border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-check2-circle fs-3 text-success me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Scheduled Sessions")</h6>
+                            <p class="text-secondary small mb-0">Successfully placed in a valid room and time slot without breaking any hard rules.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center p-3 bg-white border border-danger border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-exclamation-octagon fs-3 text-danger me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Unscheduled Sessions")</h6>
+                            <p class="text-secondary small mb-0">Failed to place. This usually means there are no available rooms of the correct type/capacity left, or the instructor is completely booked.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center p-3 bg-white border border-warning border-start border-4 rounded shadow-sm">
+                        <i class="bi bi-exclamation-triangle fs-3 text-warning me-3"></i>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">@L.T("Conflicts")</h6>
+                            <p class="text-secondary small mb-0">Sessions that were manually forced or violated a soft rule during generation.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-4 d-flex align-items-start border-0 border-start border-info border-4 rounded shadow-sm bg-info bg-opacity-10">
+            <i class="bi bi-lightbulb-fill fs-3 text-info me-3"></i>
+            <div>
+                <h6 class="alert-heading fw-bold mb-1">@L.T("Handling Unscheduled Sessions")</h6>
+                <p class="mb-0 text-dark">If you have Unscheduled Sessions, do not immediately panic. You can often place them manually using the <a href="#" onclick="goToTab('tab-manual-edit')" class="fw-bold">@L.T("Manual Edit Guide")</a> by finding a creative slot.</p>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-success rounded-pill px-4" onclick="goToTab('tab-readiness')"><i class="bi bi-shield-check me-2"></i>@L.T("Readiness Check")</button>
+            <button class="btn btn-outline-primary rounded-pill px-4" onclick="goToTab('tab-manual-edit')"><i class="bi bi-pencil-square me-2"></i>@L.T("Manual Edit Guide")</button>
+        </div>
+    </div>
+</div>

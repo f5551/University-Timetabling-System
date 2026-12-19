@@ -1,0 +1,887 @@
+@model UniversityTimetablingSystem.Web.ViewModels.CourseIndexFilterVm
+@{
+  ViewData["Title"] = L.T("Courses");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+  var colleges = (IEnumerable<dynamic>?)ViewBag.Colleges ?? Enumerable.Empty<dynamic>();
+  var departments = (IEnumerable<dynamic>?)ViewBag.Departments ?? Enumerable.Empty<dynamic>();
+  var programs = (IEnumerable<dynamic>?)ViewBag.Programs ?? Enumerable.Empty<dynamic>();
+  var semesters = (IEnumerable<dynamic>?)ViewBag.Semesters ?? Enumerable.Empty<dynamic>();
+  var instructors = (IEnumerable<dynamic>?)ViewBag.Instructors ?? Enumerable.Empty<dynamic>();
+  var groups = (IEnumerable<dynamic>?)ViewBag.Groups ?? Enumerable.Empty<dynamic>();
+  
+  var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+  var canUnlink = await PermissionService.HasPermissionAsync(currentUserId, "Courses.Unlink");
+}
+<div class="page-header">
+  <div><h1 class="page-title"><i class="bi bi-book text-warning"></i> @L.T("Courses")</h1>
+    <div class="page-subtitle">@L.T("Course catalog") @(ViewBag.CurrentSemester != null ? $" - {ViewBag.CurrentSemester}" : "")</div></div>
+  @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-bs-toggle="modal" data-bs-target="#courseModal" data-form="courseForm">
+    <i class="bi bi-plus-lg"></i> @L.T("Add Course")
+  </button> }
+</div>
+
+<div class="card mb-3 shadow-sm border-0">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end" id="filterForm">
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="Search" value="@Model.Search" placeholder="@L.T("Code, name, program, instructor...")" /></div></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Program")</label>
+        <select class="form-select form-select-sm" name="ProgramId">
+          <option value="">@L.T("All programs")</option>
+          @foreach (var p in programs) { <option value="@p.Id" selected="@(Model.ProgramId == (int)p.Id)">@p.Code</option> }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Issue Filter")</label>
+        <select class="form-select form-select-sm" name="IssueFilter">
+          <option value="">@L.T("All status")</option>
+          <option value="Ready" selected="@(Model.IssueFilter == "Ready")">@L.T("Ready")</option>
+          <option value="WithIssues" selected="@(Model.IssueFilter == "WithIssues")">@L.T("With Issues")</option>
+          <option value="MissingRoomType" selected="@(Model.IssueFilter == "MissingRoomType")">@L.T("Missing Room")</option>
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="ActiveStatus">
+          <option value="">@L.T("All")</option>
+          <option value="Active" selected="@(Model.ActiveStatus == "Active")">@L.T("Active only")</option>
+          <option value="Inactive" selected="@(Model.ActiveStatus == "Inactive")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Linked Groups")</label>
+        <select class="form-select form-select-sm" name="LinkedGroupsStatus">
+          <option value="">@L.T("All")</option>
+          <option value="HasGroups" selected="@(Model.LinkedGroupsStatus == "HasGroups")">@L.T("Has groups")</option>
+          <option value="MissingGroups" selected="@(Model.LinkedGroupsStatus == "MissingGroups")">@L.T("Missing groups")</option>
+        </select></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+      <div class="col-12 mt-2">
+         <a class="btn btn-link btn-sm text-muted p-0 text-decoration-none" data-bs-toggle="collapse" href="#advFilters"><i class="bi bi-sliders"></i> @L.T("Advanced Filters")</a>
+      </div>
+      <div class="collapse col-12 mt-2" id="advFilters">
+         <div class="row g-2">
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Semester")</label>
+                 <select class="form-select form-select-sm" name="SemesterId">
+                    <option value="">@L.T("All")</option>
+                    @foreach(var s in semesters) { <option value="@s.Id" selected="@(Model.SemesterId == (int)s.Id)">@s.NameEn</option> }
+                 </select>
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Study Year")</label>
+                 <input type="number" class="form-control form-control-sm" name="StudyYear" value="@Model.StudyYear" placeholder="@L.T("e.g. 1")" />
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Course Type")</label>
+                 <select class="form-select form-select-sm" name="CourseType">
+                    <option value="">@L.T("All")</option>
+                    @foreach(var ct in Enum.GetValues(typeof(UniversityTimetablingSystem.Domain.Enums.CourseType))) {
+                        <option value="@ct" selected="@(Model.CourseType == (UniversityTimetablingSystem.Domain.Enums.CourseType)ct)">@L.T(ct.ToString()!)</option>
+                    }
+                 </select>
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Instructor")</label>
+                 <select class="form-select form-select-sm" name="InstructorId">
+                    <option value="">@L.T("All")</option>
+                    @foreach(var i in instructors) { <option value="@i.Id" selected="@(Model.InstructorId == (int)i.Id)">@i.NameEn</option> }
+                 </select>
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Instructor Role")</label>
+                 <select class="form-select form-select-sm" name="InstructorRole">
+                    <option value="">@L.T("All")</option>
+                    <option value="Theory" selected="@(Model.InstructorRole == "Theory")">@L.T("Theory")</option>
+                    <option value="Practical" selected="@(Model.InstructorRole == "Practical")">@L.T("Practical")</option>
+                 </select>
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Room Type")</label>
+                 <select class="form-select form-select-sm" name="RoomType">
+                    <option value="">@L.T("All")</option>
+                    @foreach(var rt in Enum.GetValues(typeof(UniversityTimetablingSystem.Domain.Enums.RoomType))) {
+                        <option value="@rt" selected="@(Model.RoomType == (UniversityTimetablingSystem.Domain.Enums.RoomType)rt)">@L.T(rt.ToString()!)</option>
+                    }
+                 </select>
+             </div>
+             <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Plan Source")</label>
+                 <select class="form-select form-select-sm" name="ScopeSource">
+                    <option value="">@L.T("All")</option>
+                    <option value="Official" selected="@(Model.ScopeSource == "Official")">@L.T("Official Plan")</option>
+                    <option value="Legacy" selected="@(Model.ScopeSource == "Legacy")">@L.T("Legacy Linking")</option>
+                 </select>
+             </div>
+         </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3 shadow-sm border-0">
+  <div class="table-responsive"><table class="table modern-table mb-0 align-middle">
+      <thead><tr>
+        <th style="width:32px"></th><th>@L.T("Course")</th><th>@L.T("Program(s)")</th>
+        <th class="text-center">@L.T("Hours (L/T/P)")</th><th class="text-center">@L.T("Sessions (Th/Pr)")</th>
+        <th class="text-center">@L.T("Room Types (Th/Pr)")</th>
+        <th>@L.T("Instructor")</th><th class="text-center">@L.T("Groups")</th>
+        <th>@L.T("Course Status")</th><th class="text-end">@L.T("Actions")</th>
+      </tr></thead>
+      <tbody>
+        @if (!Model.Results.Any()) { <tr><td colspan="10"><div class="empty-state"><div class="empty-icon"><i class="bi bi-book"></i></div><div class="empty-title">@L.T("No courses match your filters")</div></div></td></tr> }
+        @foreach (var r in Model.Results) {
+          var st = r.Status.Replace(" ", "").ToLower();
+          <tr class="row-main" data-id="@r.Id">
+            <td><button type="button" class="btn btn-sm btn-link p-0 toggle-btn" data-id="@r.Id" data-url="/Courses/DetailsPanel/@r.Id"><i class="bi bi-chevron-down"></i></button></td>
+            <td>
+              <div class="college-cell">
+                <div class="college-name">@r.NameEn</div>
+                <div class="college-name-ar text-muted">@r.NameAr</div>
+                <span class="code-badge"><i class="bi bi-hash"></i>@r.Code</span>
+                @if (r.GroupsCount == 0) {
+                  <span class="badge bg-danger mt-1">@L.T("No linked groups")</span>
+                }
+                @if (r.MatchSummaries.Any()) {
+                  <div class="mt-1">
+                  @foreach(var ms in r.MatchSummaries) {
+                     <span class="badge bg-info text-dark" style="font-size:0.7em;">@ms</span>
+                  }
+                  </div>
+                }
+              </div>
+            </td>
+            <td>
+              @if (string.IsNullOrWhiteSpace(r.ProgramsSummary)) {
+                <span class="badge bg-secondary">@L.T("Unassigned")</span>
+              } else {
+                <div class="fw-semibold small">@r.ProgramsSummary</div>
+              }
+            </td>
+            <td class="text-center"><span class="badge-soft">@r.LectureHours / @r.TutorialHours / @r.PracticalHours</span></td>
+            <td class="text-center">@r.TheorySessions @(r.PracticalSessions > 0 ? " / " + r.PracticalSessions : "")</td>
+            <td class="text-center small"><span class="text-primary">@L.T(r.TheoryRoomType?.ToString() ?? "-")</span> / <span class="text-success">@L.T(r.PracticalRoomType?.ToString() ?? "-")</span></td>
+            <td>
+              @{
+                var instList = System.Text.Json.JsonSerializer.Deserialize<List<UniversityTimetablingSystem.Web.ViewModels.CourseIndexInstructorDto>>(r.InstructorsJson) ?? new List<UniversityTimetablingSystem.Web.ViewModels.CourseIndexInstructorDto>();
+                var thCount = instList.Count(x => x.SessionType == UniversityTimetablingSystem.Domain.Enums.InstructorSessionType.Theory || x.SessionType == UniversityTimetablingSystem.Domain.Enums.InstructorSessionType.Tutorial);
+                var prCount = instList.Count(x => x.SessionType == UniversityTimetablingSystem.Domain.Enums.InstructorSessionType.Practical);
+              }
+              @if (thCount > 0 || prCount > 0)
+              {
+                  <button type="button" class="btn btn-sm btn-light border btn-view-instructors text-nowrap" data-json="@Html.Raw(System.Net.WebUtility.HtmlEncode(r.InstructorsJson))" data-title="@r.NameEn (@r.Code)" data-th-count="@thCount" data-pr-count="@prCount">
+                  @if (thCount > 0 && prCount == 0)
+                  {
+                      <i class="bi bi-journal-text text-primary"></i> @L.T("Theory:") @thCount
+                  }
+                  else if (prCount > 0 && thCount == 0)
+                  {
+                      <i class="bi bi-tools text-success"></i> @L.T("Practical:") @prCount
+                  }
+                  else
+                  {
+                      <i class="bi bi-people"></i> @L.T("Instructors")
+                      <span class="badge bg-primary ms-1" title="@L.T("Theory")">TH @thCount</span>
+                      <span class="badge bg-success ms-1" title="@L.T("Practical")">PR @prCount</span>
+                  }
+                  </button>
+              }
+              else
+              {
+                  <span class='text-muted small'>@L.T("---")</span>
+              }
+            </td>
+            <td class="text-center">@r.GroupsCount</td>
+            <td>
+              @if (r.Status == "Inactive")
+              {
+                  <span class="badge-status badge-inactive">@L.T("Course Inactive")</span>
+              }
+              else if (r.HasConflicts)
+              {
+                  <span class="badge-status badge-danger">@L.T("Has Conflicts")</span>
+              }
+              else
+              {
+                  <span class="badge-status badge-@(r.Status == "Ready" ? "ready" : "needsdata")">@L.T(r.Status)</span>
+              }
+              @if(r.Issues.Any()) {
+                <div class="mt-1 small text-danger"><i class="bi bi-exclamation-triangle"></i> @r.Issues.Count @L.T("Issues")</div>
+              }
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@r.Id" data-url="/Courses/DetailsPanel/@r.Id" data-bs-toggle="tooltip" title="@L.T("View")"><i class="bi bi-eye"></i></button>
+            @if(canManage) {
+              <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-id="@r.Id" data-form="courseForm" data-modal="#courseModal" data-get-url="/Courses/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+              <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" data-confirm="@L.T(r.IsActive ? "Deactivate" : "Activate") @r.NameEn?">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+              @if(canUnlink) {
+              <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Courses/UnlinkInfo/@r.Id" data-confirm-url="/Courses/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+              }
+              <button type="button" class="btn btn-sm btn-soft-danger btn-delete-course" data-id="@r.Id" data-name="@r.NameEn" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button>
+            }
+          </td>
+          </tr>
+          <tr class="row-detail d-none" data-id="@r.Id"><td colspan="10" class="p-0"><div class="detail-target"></div></td></tr>
+        }
+      </tbody>
+  </table></div>
+  @if (Model.TotalPages > 1) {
+    <div class="card-footer d-flex justify-content-between align-items-center bg-white border-0 mt-2">
+      <span class="text-muted small">@L.T("Showing") @((Model.Page - 1) * Model.PageSize + 1) @L.T("to") @(Math.Min(Model.Page * Model.PageSize, Model.TotalCount)) @L.T("of") @Model.TotalCount @L.T("entries")</span>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+            <button type="submit" form="filterForm" name="Page" value="@(Model.Page - 1)" class="page-link">@L.T("Previous")</button>
+          </li>
+          @for(int i = Math.Max(1, Model.Page - 2); i <= Math.Min(Model.TotalPages, Model.Page + 2); i++) {
+            <li class="page-item @(i == Model.Page ? "active" : "")">
+               <button type="submit" form="filterForm" name="Page" value="@i" class="page-link">@i</button>
+            </li>
+          }
+          <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+            <button type="submit" form="filterForm" name="Page" value="@(Model.Page + 1)" class="page-link">@L.T("Next")</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  }
+</div>
+<div class="modal fade" id="courseModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content">
+    <form asp-action="Save" method="post" id="courseForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()<input type="hidden" name="Id" id="course-id" />
+      <div class="modal-header pb-0 border-bottom-0">
+        <div><h5 class="modal-title"><i class="bi bi-book"></i> <span class="lbl-add">@L.T("Add Course")</span><span class="lbl-edit d-none">@L.T("Edit Course")</span></h5>
+          <div class="text-muted small">@L.T("Define the course, linked programs, instructors, and weekly load.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-header pt-3 border-bottom pb-3">
+        <ul class="nav nav-pills nav-fill mb-0 w-100 wizard-steps" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active rounded-pill fw-semibold" id="btnStep1" data-bs-target="#step1" type="button" role="tab" disabled>1. @L.T("Academic Assignment")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" id="btnStep2" data-bs-target="#step2" type="button" role="tab" disabled>2. @L.T("Course Info")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" id="btnStep3" data-bs-target="#step3" type="button" role="tab" disabled>3. @L.T("Hours & Rooms")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" id="btnStep4" data-bs-target="#step4" type="button" role="tab" disabled>4. @L.T("Groups & Instructors")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" id="btnStep5" data-bs-target="#step5" type="button" role="tab" disabled>5. @L.T("Review & Save")</button></li>
+        </ul>
+      </div>
+
+      <div class="modal-body bg-light" style="max-height: 65vh; overflow-y: auto; overflow-x: hidden;">
+        <div class="tab-content">
+          <!-- Step 1: Academic Assignment -->
+          <div class="tab-pane fade show active" id="step1" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-12">
+                  <label class="form-label fw-semibold">@L.T("Colleges") <span class="text-danger">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-body p-2" style="max-height: 120px; overflow-y: auto;">
+                      <div class="row g-2" id="colleges-container">
+                        @foreach (var c in colleges) {
+                          <div class="col-md-4 college-item">
+                            <div class="form-check">
+                              <input class="form-check-input chk-college" type="checkbox" name="CollegeIds" value="@c.Id" id="col_@c.Id" />
+                              <label class="form-check-label text-truncate d-block" for="col_@c.Id" title="@c.NameEn">@c.NameEn</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="colleges-error" style="display:none !important;">@L.T("Please select at least one college.")</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-12">
+                  <label class="form-label fw-semibold">@L.T("Departments") <span class="text-danger">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-body p-2" style="max-height: 120px; overflow-y: auto;">
+                      <div class="row g-2" id="departments-container">
+                        @foreach (var d in departments) {
+                          <div class="col-md-4 department-item" data-college-id="@d.CollegeId">
+                            <div class="form-check">
+                              <input class="form-check-input chk-department" type="checkbox" name="DepartmentIds" value="@d.Id" id="dep_@d.Id" />
+                              <label class="form-check-label text-truncate d-block" for="dep_@d.Id" title="@d.NameEn">@d.NameEn</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="departments-error" style="display:none !important;">@L.T("Please select at least one department.")</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-12">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label fw-semibold mb-0">@L.T("Program Course Plans")</label>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnAddPlanItem"><i class="bi bi-plus"></i> @L.T("Add Plan Item")</button>
+                  </div>
+                  <div class="text-muted small mb-2">@L.T("Optional. You can leave this empty to keep the course as an unassigned catalog course.")</div>
+                  <table class="table table-sm table-bordered" id="planItemsTable">
+                    <thead class="table-light">
+                      <tr>
+                        <th>@L.T("Program")</th>
+                        <th>@L.T("Study Year")</th>
+                        <th>@L.T("Semester (Optional)")</th>
+                        <th style="width: 50px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <!-- Rows added by JS -->
+                    </tbody>
+                  </table>
+                  <div id="planItemsEmptyState" class="text-center p-4 bg-white border rounded mb-3" style="display:none;">
+                      <div class="text-muted mb-2">
+                          <i class="bi bi-journal-x fs-1 opacity-50"></i>
+                      </div>
+                      <h6 class="fw-bold text-dark">@L.T("No program plan assigned")</h6>
+                      <p class="text-muted small mb-3">@L.T("This course will be saved as an unassigned catalog course and will not appear in timetable generation.")</p>
+                      <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('btnAddPlanItem').click()"><i class="bi bi-plus"></i> @L.T("Add Plan Item")</button>
+                  </div>
+                  <div class="invalid-feedback d-block mt-2" id="planItems-error" style="display:none !important;">@L.T("Please ensure all plan items are filled correctly.")</div>
+                  <div id="planItemsHiddenInputs"></div>
+                </div>
+
+                <div class="col-md-12 d-none">
+                  <label class="form-label fw-semibold">@L.T("Semesters") <span class="text-danger">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-body p-2" style="max-height: 120px; overflow-y: auto;">
+                      <div class="row g-2" id="semesters-container">
+                        @foreach (var s in semesters) {
+                          <div class="col-md-4 semester-item">
+                            <div class="form-check">
+                              <input class="form-check-input chk-semester" type="checkbox" name="SemesterIds" value="@s.Id" id="sem_@s.Id" />
+                              <label class="form-check-label text-truncate d-block" for="sem_@s.Id" title="@s.NameEn">@s.NameEn</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="semesters-error" style="display:none !important;">@L.T("Please select at least one semester.")</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 d-none">
+                  <label class="form-label fw-semibold">@L.T("Study Year") <span class="text-danger">*</span></label>
+                  <select class="form-select" name="StudyYear" id="f-study-year">
+                    <option value="">-- @L.T("Select Year") --</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                  </select>
+                  <div class="invalid-feedback">@L.T("Please select a study year.")</div>
+                </div>
+
+                <div class="col-md-12 d-none">
+                  <label class="form-label fw-semibold">@L.T("Programs / Specializations") <span class="text-danger">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-header bg-light py-2">
+                      <input type="text" class="form-control form-control-sm" id="searchPrograms" placeholder="@L.T("Search programs...")" style="max-width: 300px;" />
+                    </div>
+                    <div class="card-body" style="max-height: 180px; overflow-y: auto;">
+                      <div class="row g-2" id="programs-container">
+                        @foreach (var p in programs) {
+                          <div class="col-md-4 program-item" data-dept-id="@p.DepartmentId" data-duration="@p.DurationYears">
+                            <div class="form-check">
+                              <input class="form-check-input chk-program" type="checkbox" name="ProgramIds" value="@p.Id" id="prog_@p.Id" />
+                              <label class="form-check-label text-truncate d-block" for="prog_@p.Id" title="@p.NameEn">@p.NameEn (@p.Code)</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="programs-error" style="display:none !important;">@L.T("Please select at least one program.")</div>
+                    </div>
+                  </div>
+                </div>
+
+                <template id="planItemTemplate">
+                  <tr class="plan-item-row">
+                    <td>
+                      <select class="form-select form-select-sm p-program" required>
+                        <option value="">-- Select --</option>
+                        @foreach(var p in programs) { <option value="@p.Id" data-name="@p.NameEn">@p.NameEn (@p.Code)</option> }
+                      </select>
+                    </td>
+                    <td>
+                      <select class="form-select form-select-sm p-year" required>
+                        <option value="">-- Select --</option>
+                        <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                        <option value="5">5</option><option value="6">6</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select class="form-select form-select-sm p-semester">
+                        <option value="">-- All Semesters --</option>
+                        @foreach(var s in semesters) { <option value="@s.Id" data-name="@s.NameEn">@s.NameEn</option> }
+                      </select>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-soft-danger btn-remove-plan"><i class="bi bi-trash"></i></button>
+                    </td>
+                  </tr>
+                </template>
+
+                <template id="loadCardTemplate">
+                  <div class="card border-soft mb-3 load-card" data-index="{index}" data-key="{key}">
+                    <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+                      <span class="fw-bold program-title"><i class="bi bi-mortarboard-fill me-1 text-primary"></i> <span class="p-title-text">{ProgramName}</span></span>
+                      <span class="badge bg-secondary p-year-badge">@L.T("Year") {StudyYear}</span>
+                    </div>
+                    <div class="card-body py-3">
+                      <div class="row g-2">
+                        <div class="col-md-2">
+                          <label class="form-label small fw-semibold">@L.T("Lecture")</label>
+                          <input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm l-hour-input" name="PlanItems[{index}].LectureHours" value="0" />
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label small fw-semibold">@L.T("Tutorial")</label>
+                          <input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm t-hour-input" name="PlanItems[{index}].TutorialHours" value="0" />
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label small fw-semibold">@L.T("Practical")</label>
+                          <input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm p-hour-input" name="PlanItems[{index}].PracticalHours" value="0" />
+                        </div>
+                        <div class="col-md-3">
+                          <label class="form-label small fw-semibold">@L.T("Theory Room")</label>
+                          <select class="form-select form-select-sm t-room-input" name="PlanItems[{index}].TheoryRoomType">
+                            <option value="">-- @L.T("Select") --</option>
+                            @foreach (var t in UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList()) {
+                              <option value="@((int)t)">@L.T(t.ToString())</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="col-md-3">
+                          <label class="form-label small fw-semibold">@L.T("Practical Room")</label>
+                          <select class="form-select form-select-sm p-room-input" name="PlanItems[{index}].PracticalRoomType">
+                            <option value="">-- @L.T("Select") --</option>
+                            @foreach (var t in UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList()) {
+                              <option value="@((int)t)">@L.T(t.ToString())</option>
+                            }
+                          </select>
+                        </div>
+                        
+                        <!-- Hidden required keys for model binding -->
+                        <input type="hidden" class="h-program-id" name="PlanItems[{index}].ProgramId" value="{ProgramId}" />
+                        <input type="hidden" class="h-study-year" name="PlanItems[{index}].StudyYear" value="{StudyYear}" />
+                        <input type="hidden" class="h-semester-id" name="PlanItems[{index}].SemesterId" value="{SemesterId}" />
+                        <input type="hidden" class="h-is-active" name="PlanItems[{index}].IsActive" value="true" />
+                      </div>
+
+                      <!-- Per-Program Live Session Preview -->
+                      <div class="mt-3 bg-light border rounded p-3 text-secondary prog-preview-box">
+                        <div class="row text-center align-items-center">
+                          <div class="col-md-3 border-end">
+                            <div class="small fw-semibold">@L.T("Theory Hours (L+T)")</div>
+                            <div class="fs-5 fw-bold text-primary prog-preview-theory-hours">0</div>
+                            <div class="small text-muted">@L.T("Theory Sessions:") <span class="prog-preview-theory-sessions fw-bold">0</span></div>
+                          </div>
+                          <div class="col-md-3 border-end">
+                            <div class="small fw-semibold">@L.T("Practical Hours (P)")</div>
+                            <div class="fs-5 fw-bold text-success prog-preview-practical-hours">0</div>
+                            <div class="small text-muted">@L.T("Practical Sessions:") <span class="prog-preview-practical-sessions fw-bold">0</span></div>
+                          </div>
+                          <div class="col-md-3 border-end">
+                            <div class="small fw-semibold">@L.T("Total Sessions / Week")</div>
+                            <div class="fs-4 fw-bold text-dark prog-preview-total-sessions">0</div>
+                          </div>
+                          <div class="col-md-3">
+                            <div class="small fw-semibold">@L.T("Session Duration")</div>
+                            <div class="fs-6 fw-bold"><i class="bi bi-hourglass-split"></i> 120 @L.T("mins")</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div></div>
+          </div>
+
+          <!-- Step 2: Course Information -->
+          <div class="tab-pane fade" id="step2" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label class="form-label fw-semibold">@L.T("Code") <span class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <input class="form-control text-uppercase" name="Code" id="f-code" maxlength="20" required placeholder="CS101" />
+                    <button class="btn btn-outline-secondary" type="button" id="btnGenerateCode" title="@L.T("Auto Generate")"><i class="bi bi-magic"></i></button>
+                  </div>
+                  <div class="invalid-feedback">@L.T("Code is required and must contain no spaces.")</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">@L.T("English Name") <span class="text-danger">*</span></label>
+                  <input class="form-control" name="NameEn" id="f-name-en" maxlength="150" required />
+                  <div class="invalid-feedback">@L.T("English name is required.")</div>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label fw-semibold">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+                  <input class="form-control" name="NameAr" id="f-name-ar" maxlength="150" dir="rtl" required />
+                  <div class="invalid-feedback">@L.T("Arabic name is required.")</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">@L.T("Status")</label>
+                  <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" name="IsActive" id="f-active" value="true" checked />
+                    <input type="hidden" name="IsActive" value="false" />
+                    <label class="form-check-label fw-semibold" for="f-active">@L.T("Active")</label>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+
+          <!-- Step 3: Hours & Rooms -->
+          <div class="tab-pane fade" id="step3" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body">
+              
+              <!-- Apply to All toolbar -->
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-1"></i> @L.T("Per-Program Load Configuration")</h6>
+                  <small class="text-muted">@L.T("Configure hours, sessions, and room types for each program plan item.")</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnApplyLoadToAll" title="@L.T("Copy first program's settings to all others")">
+                  <i class="bi bi-clipboard-check me-1"></i> @L.T("Apply to All")
+                </button>
+              </div>
+
+              <!-- Dynamic per-program cards container (populated by JS) -->
+              <div id="per-program-load-cards" class="mb-3">
+                <div class="text-center text-muted py-4" id="load-cards-empty">
+                  <div id="load-cards-empty-state" style="display:none;">
+                      <i class="bi bi-journal-x fs-1 opacity-50 d-block mb-2"></i>
+                      <h6 class="fw-bold text-dark">@L.T("No program plan assigned")</h6>
+                      <p class="text-muted small mb-0">@L.T("Weekly hours and room requirements will be configured after assigning this course to a program.")</p>
+                  </div>
+                  <div id="load-cards-initial-state">
+                      <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+                      @L.T("Plan items from Step 1 will appear here for load configuration.")
+                  </div>
+                </div>
+              </div>
+
+              <!-- Preferred Room Features (global) -->
+              <div class="mt-3">
+                <h6 class="fw-bold mb-1">@L.T("Preferred Room Features")</h6>
+                <p class="small text-muted mb-2">@L.T("These features are informational only and will not block scheduling.")</p>
+                <div class="d-flex gap-4">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="RequiresProjector" value="true" id="cReqProj" />
+                    <input type="hidden" name="RequiresProjector" value="false" />
+                    <label class="form-check-label fw-semibold" for="cReqProj">@L.T("Projector")</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="RequiresComputers" value="true" id="cReqComp" />
+                    <input type="hidden" name="RequiresComputers" value="false" />
+                    <label class="form-check-label fw-semibold" for="cReqComp">@L.T("Computers")</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Aggregated Live Preview Block (Removed for Per-Program Previews) -->
+
+              <!-- Hidden legacy global inputs (populated from first plan item by JS) -->
+              <input type="hidden" name="LectureHours" id="f-lecture" value="3" />
+              <input type="hidden" name="TutorialHours" id="f-tutorial" value="0" />
+              <input type="hidden" name="PracticalHours" id="f-practical" value="0" />
+              <input type="hidden" name="TheoryRoomType" id="f-theory-room-type" value="" data-default-val="@((int)UniversityTimetablingSystem.Domain.Enums.RoomType.LectureHall)" />
+              <input type="hidden" name="PracticalRoomType" id="f-practical-room-type" value="" data-default-val="@((int)UniversityTimetablingSystem.Domain.Enums.RoomType.Lab)" />
+
+            </div></div>
+          </div>
+
+          <!-- Step 4: Groups & Instructors -->
+          <div class="tab-pane fade" id="step4" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-12" id="theory-instructors-section">
+                  <label class="form-label fw-semibold">@L.T("Theory / Tutorial Instructors") <span class="text-danger theory-req-asterisk">*</span></label>
+                  <div class="card border-soft shadow-none mb-3">
+                    <div class="card-header bg-light py-2">
+                      <input type="text" class="form-control form-control-sm search-instructors" data-target="theory-instructors-container" placeholder="@L.T("Search theory instructors...")" style="max-width: 300px;" />
+                    </div>
+                    <div class="card-body" style="max-height: 150px; overflow-y: auto;">
+                      <div class="row g-2" id="theory-instructors-container">
+                        @foreach (var i in instructors) {
+                          <div class="col-md-4 instructor-item">
+                            <div class="form-check">
+                              <input class="form-check-input chk-theory-instructor" type="checkbox" name="TheoryInstructorIds" value="@i.Id" id="tinst_@i.Id" />
+                              <label class="form-check-label text-truncate d-block" for="tinst_@i.Id" title="@i.NameEn">@i.NameEn (@i.Code)</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="theory-instructor-error" style="display:none !important;">@L.T("At least one theory instructor must be selected.")</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-12" id="practical-instructors-section">
+                  <label class="form-label fw-semibold">@L.T("Practical / Lab Instructors") <span class="text-danger practical-req-asterisk">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-header bg-light py-2">
+                      <input type="text" class="form-control form-control-sm search-instructors" data-target="practical-instructors-container" placeholder="@L.T("Search practical instructors...")" style="max-width: 300px;" />
+                    </div>
+                    <div class="card-body" style="max-height: 150px; overflow-y: auto;">
+                      <div class="row g-2" id="practical-instructors-container">
+                        @foreach (var i in instructors) {
+                          <div class="col-md-4 instructor-item">
+                            <div class="form-check">
+                              <input class="form-check-input chk-practical-instructor" type="checkbox" name="PracticalInstructorIds" value="@i.Id" id="pinst_@i.Id" />
+                              <label class="form-check-label text-truncate d-block" for="pinst_@i.Id" title="@i.NameEn">@i.NameEn (@i.Code)</label>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="practical-instructor-error" style="display:none !important;">@L.T("At least one practical instructor must be selected.")</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-12">
+                  <label class="form-label fw-semibold">@L.T("Linked Student Groups") <span class="text-danger">*</span></label>
+                  <div class="card border-soft shadow-none">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
+                      <input type="text" class="form-control form-control-sm" id="searchGroups" placeholder="@L.T("Search groups...")" style="max-width: 250px;" />
+                      <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2 text-xs" id="btnSelectAllGroups">@L.T("Select All")</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2 text-xs" id="btnClearGroups">@L.T("Clear")</button>
+                      </div>
+                    </div>
+                    <div class="card-body" style="max-height: 200px; overflow-y: auto;" id="groups-wrapper">
+                      <div id="groups-loading" class="text-center py-4 d-none">
+                        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                        <div class="text-muted small mt-2">@L.T("Loading groups...")</div>
+                      </div>
+                      <div id="groups-empty" class="text-center py-4 text-muted small">
+                        @L.T("Groups will be available after assigning this course to a program/year/semester.")
+                      </div>
+                      <div id="groups-container" class="row g-2">
+                        <!-- Dynamic groups injected here via JS -->
+                      </div>
+                      <div class="invalid-feedback d-block mt-2" id="groups-error" style="display:none !important;">@L.T("At least one group must be selected.")</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+
+          <!-- Step 5: Review & Save -->
+          <div class="tab-pane fade" id="step5" role="tabpanel">
+            <div class="card shadow-sm border-0 bg-white"><div class="card-body">
+              <h5 class="fw-bold mb-3 border-bottom pb-2 text-dark"><i class="bi bi-file-earmark-check-fill text-success"></i> @L.T("Course Summary Review")</h5>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <div class="p-3 bg-light rounded shadow-xs mb-3">
+                    <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-mortarboard-fill"></i> @L.T("Academic & Basic Info")</h6>
+                    <ul class="list-unstyled mb-0 small">
+                      <li class="mb-1"><strong>@L.T("Colleges:")</strong> <span id="sum-college">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Departments:")</strong> <span id="sum-department">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Semesters:")</strong> <span id="sum-semester">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Study Year:")</strong> <span id="sum-study-year">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Programs:")</strong> <span id="sum-programs">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Code:")</strong> <span id="sum-code" class="badge bg-secondary">---</span></li>
+                      <li class="mb-1"><strong>@L.T("English Name:")</strong> <span id="sum-name-en">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Arabic Name:")</strong> <span id="sum-name-ar">---</span></li>
+                      <li><strong>@L.T("Status:")</strong> <span id="sum-status">---</span></li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="p-3 bg-light rounded shadow-xs mb-3">
+                    <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-clock-fill"></i> @L.T("Hours, Rooms & Resources")</h6>
+                    <ul class="list-unstyled mb-0 small">
+                      <li class="mb-1"><strong>@L.T("Lecture Hours:")</strong> <span id="sum-lecture">0</span></li>
+                      <li class="mb-1"><strong>@L.T("Tutorial Hours:")</strong> <span id="sum-tutorial">0</span></li>
+                      <li class="mb-1"><strong>@L.T("Practical Hours:")</strong> <span id="sum-practical">0</span></li>
+                      <li class="mb-1"><strong>@L.T("Theory Room Type:")</strong> <span id="sum-theory-room">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Practical Room Type:")</strong> <span id="sum-practical-room">---</span></li>
+                      <li class="mb-1"><strong>@L.T("Prefers Projector:")</strong> <span id="sum-projector">---</span></li>
+                      <li><strong>@L.T("Prefers Computers:")</strong> <span id="sum-computers">---</span></li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="col-md-12">
+                  <div class="p-3 bg-light rounded shadow-xs">
+                    <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-people-fill"></i> @L.T("Instructors & Groups Assignment")</h6>
+                    <ul class="list-unstyled mb-0 small">
+                      <li class="mb-1"><strong>@L.T("Instructors:")</strong> <span id="sum-instructors">---</span></li>
+                      <li><strong>@L.T("Linked Groups:")</strong> <span id="sum-groups">---</span></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer d-flex justify-content-between">
+        <div>
+          <button type="button" class="btn btn-outline-secondary" id="btnPrevStep" style="display:none;"><i class="bi bi-arrow-left"></i> @L.T("Back")</button>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="button" class="btn btn-primary" id="btnNextStep">@L.T("Next") <i class="bi bi-arrow-right"></i></button>
+          <button type="submit" class="btn btn-accent btn-save" style="display:none;"><span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save Course")</span><span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span></button>
+        </div>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+<div class="modal fade" id="instructorsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title"><i class="bi bi-people"></i> @L.T("Course Instructors") - <span id="instructorsModalTitle"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body bg-light p-3">
+        <div id="instructorsModalTheorySection" class="mb-3">
+          <h6 class="fw-bold text-primary mb-2 border-bottom pb-2"><i class="bi bi-journal-text"></i> @L.T("Theory / Tutorial Instructors")</h6>
+          <ul class="list-group" id="instructorsModalTheoryList"></ul>
+        </div>
+        <div id="instructorsModalPracticalSection">
+          <h6 class="fw-bold text-success mb-2 border-bottom pb-2"><i class="bi bi-tools"></i> @L.T("Practical / Lab Instructors")</h6>
+          <ul class="list-group" id="instructorsModalPracticalList"></ul>
+        </div>
+      </div>
+      <div class="modal-footer pb-0 border-top-0">
+         <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Close")</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Course Confirmation Modal -->
+<div class="modal fade" id="deleteCourseModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form asp-action="Delete" method="post" class="modal-content">
+      @Html.AntiForgeryToken()
+      <input type="hidden" name="id" id="deleteCourseId" />
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title text-danger fw-bold"><i class="bi bi-trash3 me-1"></i> @L.T("Delete Course")</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">@L.T("Are you sure you want to delete course") <strong id="deleteCourseName"></strong>?</p>
+        <div id="deleteCourseLoading" class="text-muted small py-2 d-none">
+          <span class="spinner-border spinner-border-sm me-2"></span> @L.T("Checking course usage...")
+        </div>
+        <div id="deleteCourseSummary" class="alert alert-warning small mb-0 d-none">
+          <p id="deleteCourseReason" class="mb-1 fw-semibold"></p>
+          <ul id="deleteCourseTimetablesList" class="mb-0 ps-3"></ul>
+        </div>
+      </div>
+      <div class="modal-footer border-top-0 pt-0">
+        <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="submit" id="btnConfirmDelete" class="btn btn-danger" disabled>
+          <i class="bi bi-trash3 me-1"></i> @L.T("Delete")
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts { 
+  <script src="~/js/entity-modal.js" asp-append-version="true"></script>
+  <script src="~/js/courses.js" asp-append-version="true"></script>
+
+  @if (ViewBag.ShowCourseModal == true && ViewBag.CourseFormModel != null)
+  {
+      var m = (UniversityTimetablingSystem.Web.ViewModels.CourseFormViewModel)ViewBag.CourseFormModel;
+      <script>
+          document.addEventListener('DOMContentLoaded', function () {
+              var courseModal = new bootstrap.Modal(document.getElementById('courseModal'));
+              courseModal.show();
+
+              var form = document.getElementById('courseForm');
+              var data = {
+                  id: @(m.Id ?? 0),
+                  code: @Html.Raw(Json.Serialize(m.Code ?? "")),
+                  nameEn: @Html.Raw(Json.Serialize(m.NameEn ?? "")),
+                  nameAr: @Html.Raw(Json.Serialize(m.NameAr ?? "")),
+                  isActive: @(m.IsActive ? "true" : "false"),
+                  studyYear: @(m.PlanItems?.FirstOrDefault()?.StudyYear ?? 1),
+                  lectureHours: @(m.LectureHours),
+                  tutorialHours: @(m.TutorialHours),
+                  practicalHours: @(m.PracticalHours),
+                  theoryRoomType: @(m.TheoryRoomType.HasValue ? (int)m.TheoryRoomType.Value : "null"),
+                  practicalRoomType: @(m.PracticalRoomType.HasValue ? (int)m.PracticalRoomType.Value : "null"),
+                  requiresProjector: @(m.RequiresProjector ? "true" : "false"),
+                  requiresComputers: @(m.RequiresComputers ? "true" : "false"),
+                  collegeIds: @Html.Raw(Json.Serialize(m.CollegeIds ?? Array.Empty<int>())),
+                  departmentIds: @Html.Raw(Json.Serialize(m.DepartmentIds ?? Array.Empty<int>())),
+                  programIds: @Html.Raw(Json.Serialize(m.PlanItems?.Select(p => p.ProgramId).Distinct().ToArray() ?? Array.Empty<int>())),
+                  planItems: @Html.Raw(Json.Serialize(m.PlanItems ?? new List<UniversityTimetablingSystem.Web.ViewModels.CourseProgramPlanItemVm>())),
+                  groupIds: @Html.Raw(Json.Serialize(m.GroupIds ?? Array.Empty<int>())),
+                  theoryInstructorIds: @Html.Raw(Json.Serialize(m.TheoryInstructorIds ?? Array.Empty<int>())),
+                  practicalInstructorIds: @Html.Raw(Json.Serialize(m.PracticalInstructorIds ?? Array.Empty<int>()))
+              };
+
+              // Re-hydrate the form by dispatching edit-loaded event
+              var evt = new CustomEvent('edit-loaded', { detail: data });
+              form.dispatchEvent(evt);
+          });
+      </script>
+  }
+  
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const deleteModalEl = document.getElementById('deleteCourseModal');
+        if (!deleteModalEl) return;
+        const deleteButtons = document.querySelectorAll('.btn-delete-course');
+        const deleteModal = new bootstrap.Modal(deleteModalEl);
+        const modalName = document.getElementById('deleteCourseName');
+        const hiddenId = document.getElementById('deleteCourseId');
+        const loadingDiv = document.getElementById('deleteCourseLoading');
+        const summaryDiv = document.getElementById('deleteCourseSummary');
+        const btnConfirm = document.getElementById('btnConfirmDelete');
+        const reasonP = document.getElementById('deleteCourseReason');
+        const timetablesUl = document.getElementById('deleteCourseTimetablesList');
+
+        deleteButtons.forEach(btn => {
+            btn.addEventListener('click', function () {
+                const id = this.getAttribute('data-id');
+                const name = this.getAttribute('data-name');
+                
+                modalName.textContent = name;
+                hiddenId.value = id;
+                
+                // Reset UI
+                loadingDiv.classList.remove('d-none');
+                summaryDiv.classList.add('d-none');
+                btnConfirm.disabled = true;
+                timetablesUl.innerHTML = '';
+                reasonP.textContent = '';
+                
+                deleteModal.show();
+                
+                fetch(`/Courses/GetCourseUsageSummary?id=${id}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        loadingDiv.classList.add('d-none');
+                        if (data.canProceed) {
+                            // Safe to delete
+                            btnConfirm.disabled = false;
+                        } else {
+                            // Blocked
+                            summaryDiv.classList.remove('d-none');
+                            btnConfirm.disabled = true;
+                            reasonP.textContent = data.blockingReason;
+                            
+                            data.blockingTimetables.forEach(t => {
+                                const li = document.createElement('li');
+                                li.textContent = t;
+                                timetablesUl.appendChild(li);
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        loadingDiv.classList.add('d-none');
+                        summaryDiv.classList.remove('d-none');
+                        reasonP.textContent = "@L.T("Error fetching usage summary. Please try again.")";
+                        console.error(err);
+                    });
+            });
+        });
+    });
+  </script>
+}
+
+
+

@@ -1,0 +1,116 @@
+@model List<UniversityTimetablingSystem.Domain.Entities.Notification>
+@using UniversityTimetablingSystem.Web.Helpers
+
+@{
+    ViewBag.Title = L.T("Notifications");
+    var filter = ViewBag.Filter as string ?? "all";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>@L.T("Notifications")</h2>
+    <button class="btn btn-outline-primary mark-all-read-btn">
+        <i class="bi bi-check2-all"></i> @L.T("Mark all as read")
+    </button>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <ul class="nav nav-pills card-header-pills">
+            <li class="nav-item">
+                <a class="nav-link @(filter == "all" ? "active" : "")" href="?filter=all">@L.T("All")</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(filter == "unread" ? "active" : "")" href="?filter=unread">@L.T("Unread")</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(filter == "approval" ? "active" : "")" href="?filter=approval">@L.T("Approval")</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(filter == "system" ? "active" : "")" href="?filter=system">@L.T("System")</a>
+            </li>
+        </ul>
+    </div>
+    <div class="card-body p-0">
+        @Html.AntiForgeryToken()
+        @if (!Model.Any())
+        {
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-bell-slash" style="font-size: 2rem;"></i>
+                <p class="mt-2 mb-0">@L.T("No notifications yet.")</p>
+            </div>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var n in Model)
+                {
+                    var isUnread = !n.IsRead;
+                    var bgClass = isUnread ? "bg-light" : "";
+                    var fwClass = isUnread ? "fw-bold" : "";
+                    
+                    <a href="@n.LinkUrl" 
+                       class="list-group-item list-group-item-action p-3 notification-item @bgClass" 
+                       data-id="@n.Id"
+                       data-unread="@isUnread.ToString().ToLower()">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1 @fwClass">
+                                @if (!string.IsNullOrEmpty(n.IconClass))
+                                {
+                                    <i class="@n.IconClass me-2"></i>
+                                }
+                                @n.Title
+                            </h6>
+                            <small class="text-muted">@n.CreatedAt.ToString("g")</small>
+                        </div>
+                        <p class="mb-1 text-muted">@n.Message</p>
+                        @if (n.Priority == "High")
+                        {
+                            <span class="badge bg-danger">@L.T("High Priority")</span>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+
+            document.querySelectorAll('.notification-item').forEach(function (item) {
+                item.addEventListener('click', function () {
+                    if (item.dataset.unread === 'true') {
+                        var id = item.dataset.id;
+                        var body = new URLSearchParams({ __RequestVerificationToken: token });
+                        fetch('/api/Notifications/MarkAsRead/' + encodeURIComponent(id), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                            body: body.toString(),
+                            keepalive: true
+                        });
+                    }
+                });
+            });
+
+            document.querySelectorAll('.mark-all-read-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var body = new URLSearchParams({ __RequestVerificationToken: token });
+                    fetch('/api/Notifications/MarkAllAsRead', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: body.toString()
+                    })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (res && res.success) {
+                            location.reload();
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+}

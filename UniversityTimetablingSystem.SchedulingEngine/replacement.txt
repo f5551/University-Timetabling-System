@@ -1,0 +1,138 @@
+                        var candidates = new List<ScheduleCandidate>();
+                        var instructorDiagnostics = new Dictionary<int, List<string>>();
+                        foreach (var inst in candidateInstructors) instructorDiagnostics[inst.Id] = new List<string>();
+
+                        int evaluatedSlots = 0;
+                        int failedByGroup = 0;
+                        int failedByInstructor = 0;
+                        int failedByRoom = 0;
+
+                        foreach (var day in days)
+                        {
+                            triedDays.Add(day);
+                            foreach (var slot in activeTimeSlots)
+                            {
+                                triedSlots.Add(slot.Id);
+                                evaluatedSlots++;
+
+                                var mainGroupKey = "-$({day})-$({slot.Id})";
+                                var subgroupKey = subgroup != null ? "-Seq$({subgroup.Sequence})-$({day})-$({slot.Id})"; : null;
+                                
+                                bool isGroupBusy = false;
+                                if (subgroup != null)
+                                {
+                                    if (groupBusy.ContainsKey(mainGroupKey) || subgroupBusy.ContainsKey(subgroupKey!) || 
+                                        options.GloballyReservedGroupSlots.ContainsKey("_$((int)day)_$({slot.Id})") ||
+                                        options.GloballyReservedSubgroupSlots.ContainsKey("_Seq$({subgroup.Sequence})_$((int)day)_$({slot.Id})") ) 
+                                        isGroupBusy = true;
+                                }
+                                else
+                                {
+                                    if (groupBusy.ContainsKey(mainGroupKey) || options.GloballyReservedGroupSlots.ContainsKey("_$((int)day)_$({slot.Id})") ) isGroupBusy = true;
+                                    else
+                                    {
+                                        var allSubgroupsForGroup = options.LabSubgroups.Where(ls => ls.OriginalStudentGroupId == group.Id).ToList();
+                                        if (allSubgroupsForGroup.Any(ls => subgroupBusy.ContainsKey("-Seq$({ls.Sequence})-$({day})-$({slot.Id})") ||
+                                                                           options.GloballyReservedSubgroupSlots.ContainsKey("_Seq$({ls.Sequence})_$((int)day)_$({slot.Id})") )) 
+                                            isGroupBusy = true;
+                                    }
+                                }
+
+                                if (isGroupBusy) { sawGroupBusy = true; failedByGroup++; continue; }
+
+                                var groupDayCourseKey = "-$({day})-$({course.Id})";
+                                var subgroupDayCourseKey = subgroup != null ? "-Seq$({subgroup.Sequence})-$({day})-$({course.Id})"; : null;
+                                
+                                bool isGroupCourseDayLimit = false;
+                                if (subgroup != null)
+                                {
+                                    if (subgroupCourseDays.Contains(subgroupDayCourseKey!)) isGroupCourseDayLimit = true;
+                                }
+                                else
+                                {
+                                    if (groupCourseDays.Contains(groupDayCourseKey)) isGroupCourseDayLimit = true;
+                                }
+
+                                if (isGroupCourseDayLimit) { sawGroupCourseDayLimit = true; failedByGroup++; continue; }
+
+                                List<Instructor?> feasibleInstructors = new();
+                                bool anyInstructorAvailableForSlot = false;
+                                
+                                if (isTbaMode)
+                                {
+                                    feasibleInstructors.Add(null);
+                                    anyInstructorAvailableForSlot = true;
+                                }
+                                else if (candidateInstructors.Any())
+                                {
+                                    foreach (var inst in candidateInstructors)
+                                    {
+                                        bool isInstAvailable = !options.RespectInstructorAvailability ||
+                                                               (!instructorsWithRecords.Any() && !options.RespectInstructorAvailability) || 
+                                                               availability.Any(a => a.InstructorId == inst.Id && a.Day == day && a.TimeSlotId == slot.Id && a.IsAvailable);
+                                        
+                                        if (isInstAvailable) sawInstructorAvailable = true;
+
+                                        if (!isInstAvailable)
+                                        {
+                                            instructorDiagnostics[inst.Id].Add("$({day}) $({slot.Name}) — Not available (Availability rules)");
+                                            continue;
+                                        }
+
+                                        if (instructorBusy.TryGetValue("-$({day})-$({slot.Id})", out var instConflict))
+                                        {
+                                            instructorDiagnostics[inst.Id].Add("$({day}) $({slot.Name}) — $({instConflict})");
+                                        }
+                                        else if (options.GloballyReservedInstructorSlots.TryGetValue("_$((int)day)_$({slot.Id})", out var globalRmConflict))
+                                        {
+                                            instructorDiagnostics[inst.Id].Add("$({day}) $({slot.Name}) — $({globalRmConflict})");
+                                        }
+                                        else
+                                        {
+                                            feasibleInstructors.Add(inst);
+                                            anyInstructorAvailableForSlot = true;
+                                        }
+                                    }
+
+                                    if (candidateInstructors.Any(i => !options.RespectInstructorAvailability || availability.Any(a => a.InstructorId == i.Id && a.Day == day && a.TimeSlotId == slot.Id && a.IsAvailable)) && !anyInstructorAvailableForSlot)
+                                    {
+                                        sawInstructorBusy = true;
+                                    }
+                                }
+
+                                if (!anyInstructorAvailableForSlot && candidateInstructors.Any())
+                                {
+                                    failedByInstructor++;
+                                    continue;
+                                }
+
+                                if (!sawRoomSuitable) { failedByRoom++; continue; } // Early exit if no rooms are suitable globally
+
+                                var availableRooms = feasibleRoomsGlobal.Where(r => 
+                                    !roomBusy.ContainsKey("-$({day})-$({slot.Id})") &&
+                                    !options.GloballyReservedRoomSlots.ContainsKey("_$((int)day)_$({slot.Id})")
+                                ).ToList();
+
+                                if (feasibleRoomsGlobal.Any() && availableRooms.Count == 0)
+                                {
+                                    sawRoomBusy = true;
+                                    foreach (var rm in feasibleRoomsGlobal)
+                                    {
+                                        if (roomBusy.TryGetValue("-$({day})-$({slot.Id})", out var rmConflict))
+                                            roomConflicts.Add(rmConflict);
+                                        if (options.GloballyReservedRoomSlots.TryGetValue("_$((int)day)_$({slot.Id})", out var globalRmConflict))
+                                            roomConflicts.Add(globalRmConflict);
+                                    }
+                                    failedByRoom++;
+                                    
+                                    foreach(var inst in feasibleInstructors)
+                                    {
+                                        if (inst != null)
+                                            instructorDiagnostics[inst.Id].Add("$({day}) $({slot.Name}) — Available, but no free rooms");
+                                    }
+                                    continue;
+                                }
+
+                                if (availableRooms.Count == 0) { failedByRoom++; continue; }
+
+                                foreach (var instructor in feasibleInstructors)

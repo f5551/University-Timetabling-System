@@ -1,0 +1,60 @@
+@model List<UniversityTimetablingSystem.Application.DTOs.Rooms.RoomConflictDetailDto>
+
+<div class="modal-header bg-danger text-white">
+    <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i> @L.T("Room Conflicts Details")</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body p-0">
+    @if (Model == null || !Model.Any())
+    {
+        <div class="p-4 text-center text-muted">
+            <i class="bi bi-check-circle fs-2 text-success d-block mb-2"></i>
+            <p class="mb-0">@L.T("No conflicts detected for this room in the current scope.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>@L.T("Time")</th>
+                        <th>@L.T("Timetable 1")</th>
+                        <th>@L.T("Timetable 2")</th>
+                        <th>@L.T("Type")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model)
+                    {
+                        var isRealConflict = c.ConflictType == "Real Conflict";
+                        var rowClass = isRealConflict ? "table-danger" : "table-warning";
+                        var badgeClass = isRealConflict ? "bg-danger" : "bg-warning text-dark";
+                        <tr class="@rowClass">
+                            <td class="text-nowrap">
+                                <strong>@c.DayName</strong><br />
+                                <small class="text-muted">@c.TimeSlotName</small>
+                            </td>
+                            <td>
+                                <strong>@c.Timetable1Name</strong> <span class="badge bg-secondary ms-1">@c.Timetable1Status</span><br />
+                                <small>@c.Course1 | @c.Instructor1</small><br />
+                                <small class="text-muted">@L.T("Group"): @c.Group1</small>
+                            </td>
+                            <td>
+                                <strong>@c.Timetable2Name</strong> <span class="badge bg-secondary ms-1">@c.Timetable2Status</span><br />
+                                <small>@c.Course2 | @c.Instructor2</small><br />
+                                <small class="text-muted">@L.T("Group"): @c.Group2</small>
+                            </td>
+                            <td>
+                                <span class="badge @badgeClass">@L.T(c.ConflictType)</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Close")</button>
+</div>

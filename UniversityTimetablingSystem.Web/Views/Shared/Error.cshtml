@@ -1,0 +1,23 @@
+@{
+    ViewData["Title"] = L.T("Error");
+    var customMessage = Model?.GetType().GetProperty("Message")?.GetValue(Model) as string;
+}
+
+<div class="container py-5">
+    <div class="card border-0 shadow-sm mx-auto" style="max-width: 600px;">
+        <div class="card-body text-center p-5">
+            <div class="text-danger mb-3">
+                <i class="bi bi-exclamation-octagon-fill" style="font-size: 3rem;"></i>
+            </div>
+            <h3 class="fw-bold mb-2">@L.T("An unexpected error occurred")</h3>
+            <p class="text-muted mb-4">
+                @(string.IsNullOrWhiteSpace(customMessage)
+                    ? L.T("We could not complete your request. Please try again or contact the system administrator.")
+                    : customMessage)
+            </p>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">
+                <i class="bi bi-house-door me-1"></i> @L.T("Return to Dashboard")
+            </a>
+        </div>
+    </div>
+</div>

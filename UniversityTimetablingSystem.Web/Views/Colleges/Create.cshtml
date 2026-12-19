@@ -1,0 +1,14 @@
+@model College
+@{ ViewData["Title"] = L.T("Add College"); }
+<div class="page-header"><h1 class="page-title">@L.T("Add College")</h1></div>
+<div class="card"><div class="card-body"><form asp-action="Create" method="post">
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+<div class="row g-3">
+<div class="col-md-6"><label class="form-label">@L.T("Code")</label><input asp-for="Code" class="form-control" /></div>
+<div class="col-md-6"><label class="form-label">@L.T("Name (English)")</label><input asp-for="NameEn" class="form-control" /></div>
+<div class="col-md-6"><label class="form-label">@L.T("Name (Arabic)")</label><input asp-for="NameAr" class="form-control" /></div>
+<div class="col-md-6"><div class="form-check mt-4"><input class="form-check-input" asp-for="IsActive" /><label class="form-check-label">@L.T("Active")</label></div></div>
+<div class="col-md-12"><label class="form-label">@L.T("Description")</label><textarea asp-for="Description" class="form-control" rows="3"></textarea></div>
+</div>
+<div class="mt-4"><button class="btn btn-accent">@L.T("Save")</button> <a asp-action="Index" class="btn btn-outline-secondary">@L.T("Cancel")</a></div>
+</form></div></div>

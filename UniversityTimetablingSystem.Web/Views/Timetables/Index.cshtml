@@ -1,0 +1,725 @@
+@model TimetablesIndexVm
+@{ 
+    ViewData["Title"] = L.T("Timetables");
+    var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+    var canManage = perms.CanManageTimetables; 
+    int GetRoleOrder(UniversityTimetablingSystem.Domain.Enums.ApprovalRoleKey roleKey)
+    {
+        return roleKey switch
+        {
+            UniversityTimetablingSystem.Domain.Enums.ApprovalRoleKey.HeadOfDepartment => 1,
+            UniversityTimetablingSystem.Domain.Enums.ApprovalRoleKey.QualityOfficer => 2,
+            UniversityTimetablingSystem.Domain.Enums.ApprovalRoleKey.DeanOfFaculty => 3,
+            _ => 99
+        };
+    }
+}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title"><i class="bi bi-calendar3"></i> @L.T("Timetables")</h1>
+    <div class="page-subtitle">@L.T("TimetablesIndexSubtitle")</div>
+  </div>
+  @if(canManage) { <a class="btn btn-accent" asp-action="Create"><i class="bi bi-plus-lg"></i> @L.T("New Timetable")</a> }
+</div>
+
+@if (Model.GeneratedCount > 0)
+{
+    <div class="alert alert-warning border-warning border-start border-4 d-flex align-items-center gap-3 mb-4 shadow-sm rounded">
+        <i class="bi bi-exclamation-triangle-fill fs-4 text-warning"></i>
+        <div>
+            <h6 class="mb-1 fw-bold text-dark">@L.T("Experimental Timetables Reserving Rooms")</h6>
+            <span class="text-muted small">@Html.Raw(string.Format(L.T("GeneratedTimetablesReserveResourcesMessage"), "<strong>" + Model.GeneratedCount + "</strong>"))</span>
+        </div>
+    </div>
+}
+
+<!-- KPI Cards -->
+<div class="readiness-grid mb-3">
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-calendar3"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("Total Timetables")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.TotalTimetables</div></div></div>
+    
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-info-subtle text-info"><i class="bi bi-pencil-square"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("Draft")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.DraftCount</div></div></div>
+
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-magic"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("Generated")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.GeneratedCount</div></div></div>
+    
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-check2-all"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("Published")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.PublishedCount</div></div></div>
+
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-shield-exclamation"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("With Conflicts")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.WithConflictsCount</div></div></div>
+    
+  <div class="kpi-card bg-white shadow-sm border-0"><div class="kpi-icon bg-secondary-subtle text-secondary"><i class="bi bi-pie-chart-fill"></i></div>
+    <div class="kpi-body"><div class="kpi-label text-muted fw-semibold">@L.T("AverageCompletion")</div><div class="kpi-value fw-bold text-dark fs-4">@Model.AverageCompletion%</div></div></div>
+</div>
+<div class="text-muted small mb-3"><i class="bi bi-info-circle"></i> @L.T("BasedOnCurrentFilters")</div>
+
+<style>
+  .timetable-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+  .timetable-filter-item {
+    flex-grow: 1;
+    min-width: 120px;
+  }
+  .timetable-filter-search {
+    flex-grow: 2;
+    min-width: 200px;
+    max-width: 300px;
+  }
+  .timetable-filter-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+  @@media (min-width: 1200px) {
+    .timetable-filter-semester { max-width: 160px; }
+    .timetable-filter-program { max-width: 180px; }
+    .timetable-filter-year { max-width: 110px; }
+    .timetable-filter-status { max-width: 130px; }
+    .timetable-filter-conflicts { max-width: 140px; }
+    .timetable-filter-unscheduled { max-width: 180px; }
+  }
+  
+  html[dir="rtl"] .modal,
+  html[dir="rtl"] .timetable-actions-modal {
+      direction: rtl;
+      text-align: right;
+  }
+
+  html[dir="rtl"] .action-description {
+      text-align: right;
+  }
+</style>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="timetable-filter-row">
+      <div class="timetable-filter-item timetable-filter-search">
+        <label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@Model.SearchTerm" placeholder="@L.T("TimetableSearchPlaceholder")" />
+        </div>
+      </div>
+      <div class="timetable-filter-item timetable-filter-semester">
+        <label class="form-label small text-muted mb-1">@L.T("Semester")</label>
+        <select class="form-select form-select-sm" name="semesterId">
+          <option value="">@L.T("AllSemesters")</option>
+          @foreach (var s in Model.Semesters) {
+            <option value="@s.Id" selected="@(Model.SelectedSemesterId == s.Id)">@(L.Lang() == "ar" ? s.NameAr : s.NameEn)</option>
+          }
+        </select>
+      </div>
+      <div class="timetable-filter-item timetable-filter-program">
+        <label class="form-label small text-muted mb-1">@L.T("Program")</label>
+        <select class="form-select form-select-sm" name="programId">
+          <option value="">@L.T("AllPrograms")</option>
+          @foreach (var p in Model.Programs) {
+            <option value="@p.Id" selected="@(Model.SelectedProgramId == p.Id)">@(L.Lang() == "ar" ? p.NameAr : p.NameEn)</option>
+          }
+        </select>
+      </div>
+      <div class="timetable-filter-item timetable-filter-year">
+        <label class="form-label small text-muted mb-1">@L.T("Study Year")</label>
+        <select class="form-select form-select-sm" name="studyYear">
+          <option value="">@L.T("AllYears")</option>
+          <option value="1" selected="@(Model.SelectedStudyYear == 1)">@L.T("Year 1")</option>
+          <option value="2" selected="@(Model.SelectedStudyYear == 2)">@L.T("Year 2")</option>
+          <option value="3" selected="@(Model.SelectedStudyYear == 3)">@L.T("Year 3")</option>
+          <option value="4" selected="@(Model.SelectedStudyYear == 4)">@L.T("Year 4")</option>
+          <option value="5" selected="@(Model.SelectedStudyYear == 5)">@L.T("Year 5")</option>
+        </select>
+      </div>
+
+      <div class="timetable-filter-item timetable-filter-status">
+        <label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">@L.T("AllStatuses")</option>
+          @foreach (var st in new[] { "Draft", "Generated", "Published", "Archived" }) {
+            <option value="@st" selected="@(string.Equals(Model.SelectedStatus, st, StringComparison.OrdinalIgnoreCase))">@L.TranslateTimetableStatus(st)</option>
+          }
+        </select>
+      </div>
+      <div class="timetable-filter-item timetable-filter-conflicts">
+        <label class="form-label small text-muted mb-1">@L.T("Conflicts")</label>
+        <select class="form-select form-select-sm" name="hasConflicts">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(Model.HasConflicts == true || Model.OnlyConflicts == true)">@L.T("With Conflicts")</option>
+          <option value="false" selected="@(Model.HasConflicts == false && Model.OnlyConflicts == false)">@L.T("Without Conflicts")</option>
+        </select>
+        @if (Model.OnlyConflicts) { <input type="hidden" name="onlyConflicts" value="true" /> }
+      </div>
+      <div class="timetable-filter-item timetable-filter-unscheduled">
+        <label class="form-label small text-muted mb-1">@L.T("Unscheduled Sessions")</label>
+        <select class="form-select form-select-sm" name="hasUnscheduled">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(Model.HasUnscheduled == true)">@L.T("Has Unscheduled")</option>
+          <option value="false" selected="@(Model.HasUnscheduled == false)">@L.T("No Unscheduled")</option>
+        </select>
+      </div>
+      
+      <div class="timetable-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm">
+          <i class="bi bi-search"></i> @L.T("Search")
+        </button>
+        <a href="@Url.Action("Index")" class="btn btn-light border btn-sm text-secondary">
+           @L.T("Reset")
+        </a>
+      </div>
+    </form>
+
+    @{
+        var activeFilters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Model.SearchTerm)) activeFilters.Add($"{L.T("Search")}: {Model.SearchTerm}");
+        if (Model.SelectedSemesterId.HasValue) {
+            var sem = Model.Semesters.FirstOrDefault(s => s.Id == Model.SelectedSemesterId);
+            if (sem != null) activeFilters.Add($"{L.T("Semester")}: {(L.Lang() == "ar" ? sem.NameAr : sem.NameEn)}");
+        }
+        if (Model.SelectedProgramId.HasValue) {
+            var prog = Model.Programs.FirstOrDefault(p => p.Id == Model.SelectedProgramId);
+            if (prog != null) activeFilters.Add($"{L.T("Program")}: {(L.Lang() == "ar" ? prog.NameAr : prog.NameEn)}");
+        }
+        if (Model.SelectedStudyYear.HasValue) activeFilters.Add($"{L.T("Study Year")}: {Model.SelectedStudyYear}");
+        if (!string.IsNullOrWhiteSpace(Model.SelectedStatus)) activeFilters.Add($"{L.T("Status")}: {L.T(Model.SelectedStatus)}");
+        if (Model.HasConflicts == true || Model.OnlyConflicts) activeFilters.Add($"{L.T("Conflicts")}: {L.T("With Conflicts")}");
+        else if (Model.HasConflicts == false) activeFilters.Add($"{L.T("Conflicts")}: {L.T("Without Conflicts")}");
+        if (Model.HasUnscheduled == true) activeFilters.Add($"{L.T("Unscheduled")}: {L.T("Has Unscheduled Sessions")}");
+        else if (Model.HasUnscheduled == false) activeFilters.Add($"{L.T("Unscheduled")}: {L.T("No Unscheduled Sessions")}");
+    }
+    @if (activeFilters.Any())
+    {
+        <div class="mt-3 pt-3 border-top d-flex align-items-center flex-wrap gap-2">
+            <span class="text-muted small fw-semibold me-1"><i class="bi bi-funnel-fill"></i> @L.T("Active Filters"):</span>
+            @foreach (var filter in activeFilters)
+            {
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">@filter</span>
+            }
+        </div>
+    }
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table modern-table mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>@L.T("Name")</th><th>@L.T("Semester")</th><th>@L.T("Program")</th><th>@L.T("Status")</th><th>@L.T("ApprovalProgress")</th><th class="text-center">@L.T("Completion")</th>
+          <th class="text-center">@L.T("Scheduled")</th><th class="text-center">@L.T("Unscheduled")</th><th class="text-center">@L.T("Conflicts")</th>
+          <th>@L.T("Created")</th><th class="text-end">@L.T("Actions")</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (!Model.Timetables.Any()) {
+          <tr><td colspan="11">
+            <div class="empty-state">
+              <div class="empty-icon"><i class="bi bi-calendar2-x"></i></div>
+              <div class="empty-title">@L.T("No timetables yet")</div>
+              <div class="empty-sub">@L.T("Create your first timetable to start scheduling sessions.")</div>
+              <a class="btn btn-accent btn-sm mt-3" asp-action="Create"><i class="bi bi-plus-lg"></i> @L.T("New Timetable")</a>
+            </div>
+          </td></tr>
+        }
+        @foreach (var t in Model.Timetables) {
+          var badgeClass = t.DisplayStatus switch {
+            "Draft" => "badge-status badge-info",
+            "Generated" => "badge-status badge-warning",
+            "SubmittedForApproval" => "badge-status text-white",
+            "UnderReview" => "badge-status text-white",
+            "NeedsRevision" => "badge-status badge-danger",
+            "Approved" => "badge-status badge-success",
+            "Published" => "badge-status badge-success",
+            "Archived" => "badge-status bg-secondary text-white",
+            _ => "badge-status bg-light text-dark"
+          };
+          var statusStyle = t.DisplayStatus switch {
+            "SubmittedForApproval" => "background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); border-color: #fda085;",
+            "UnderReview" => "background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); border-color: #fbc2eb;",
+            _ => ""
+          };
+          var statusIcon = t.DisplayStatus switch {
+            "Draft" => "bi-pencil-square",
+            "Generated" => "bi-magic",
+            "Published" => "bi-check-circle-fill",
+            "SubmittedForApproval" => "bi-hourglass-split",
+            "UnderReview" => "bi-search",
+            "NeedsRevision" => "bi-exclamation-triangle",
+            "Approved" => "bi-patch-check-fill",
+            "Archived" => "bi-archive",
+            _ => "bi-info-circle"
+          };
+          <tr>
+            <td>
+              <div class="fw-semibold"><a class="link-strong" asp-action="Details" asp-route-id="@t.Id">@t.Name</a></div>
+              @if (t.MatchSummaries != null && t.MatchSummaries.Any())
+              {
+                  <div class="mt-2 p-2 bg-light border rounded small">
+                      <div class="text-muted mb-1" style="font-size: 0.75rem;"><i class="bi bi-search"></i> @L.T("Search Matches")</div>
+                      <ul class="list-unstyled mb-0 ms-2" style="font-size: 0.8rem;">
+                          @foreach (var match in t.MatchSummaries.Take(3))
+                          {
+                              <li class="text-truncate" style="max-width: 250px;"><i class="bi bi-check2 text-success"></i> @match</li>
+                          }
+                          @if (t.MatchSummaries.Count > 3)
+                          {
+                              <li class="text-muted ms-3" style="font-size: 0.75rem;">+ @(t.MatchSummaries.Count - 3) @L.T("more")</li>
+                          }
+                      </ul>
+                  </div>
+              }
+            </td>
+            <td class="text-muted">@t.SemesterName</td>
+            <td class="text-muted small">@(t.ProgramName ?? "--")</td>
+            <td>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="@badgeClass" style="@statusStyle"><i class="bi @statusIcon me-1"></i> @L.TranslateTimetableStatus(t.DisplayStatus)</span>
+                </div>
+            </td>
+            <td>
+                @if (t.ApprovalMatrix.Any() && ViewBag.CanViewApprovalMatrix == true)
+                {
+                    var approvedCount = t.ApprovalMatrix.Count(m => m.Decision == UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Approved);
+                    var total = t.ApprovalMatrix.Count();
+                    <div class="d-flex flex-column gap-1">
+                        <div class="small fw-semibold text-muted text-nowrap" style="font-size: 0.75rem;">@approvedCount/@total @L.T("Approved")</div>
+                        <div class="d-flex gap-1 flex-nowrap">
+                        @foreach (var decision in t.ApprovalMatrix.OrderBy(d => GetRoleOrder(d.RequiredRoleKey)))
+                        {
+                            var dotColor = decision.Decision switch {
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Approved => "success",
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Rejected => "danger",
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Waiting => "light text-secondary border border-secondary",
+                                _ => "warning text-dark"
+                            };
+                            var icon = decision.Decision switch {
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Approved => "bi-check-circle-fill",
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Rejected => "bi-x-circle-fill",
+                                UniversityTimetablingSystem.Domain.Enums.ApprovalDecisionStatus.Waiting => "bi-clock",
+                                _ => "bi-hourglass-split"
+                            };
+                            var roleShortName = decision.RequiredRoleName switch {
+                                "Dean of the Faculty" => L.Lang() == "ar" ? "ط§ظ„ط¹ظ…ظٹط¯" : "Dean",
+                                "Head of Department" => L.Lang() == "ar" ? "ط§ظ„ط±ط¦ظٹط³" : "Head",
+                                "Quality Officer" => L.Lang() == "ar" ? "ط§ظ„ط¬ظˆط¯ط©" : "Quality",
+                                _ => decision.RequiredRoleName
+                            };
+                            var tooltipText = $"{L.T(decision.RequiredRoleName)} - {L.T(decision.Decision.ToString())}";
+                            if (!string.IsNullOrEmpty(decision.ApproverUser?.FullName)) {
+                                tooltipText += $"<br>{L.T("By")}: {decision.ApproverUser.FullName}";
+                            }
+                            if (decision.DecidedAt.HasValue) {
+                                tooltipText += $"<br>{L.T("Date")}: {decision.DecidedAt.Value.ToLocalTime().ToString("g")}";
+                            }
+                            if (!string.IsNullOrEmpty(decision.Comment)) {
+                                tooltipText += $"<br>{L.T("Reason")}: {decision.Comment}";
+                            }
+
+                            <span class="badge bg-@dotColor d-inline-flex align-items-center gap-1 text-nowrap" style="font-size: 0.7rem; font-weight: 500;" data-bs-toggle="tooltip" data-bs-html="true" title="@tooltipText">
+                                @roleShortName
+                            </span>
+                        }
+                        </div>
+                    </div>
+                }
+                else if (t.DisplayStatus == "Draft" || t.DisplayStatus == "Generated")
+                {
+                    <span class="text-muted small">@L.T("NotSubmitted")</span>
+                }
+                else
+                {
+                    <span class="text-muted small">@L.T("No Request")</span>
+                }
+            </td>
+            <td style="min-width:140px">
+              <div class="progress thin-progress"><div class="progress-bar @(t.CompletionPercentage >= 90 ? "bg-success" : t.CompletionPercentage >= 60 ? "bg-warning" : "bg-danger")"
+                   role="progressbar" style="width:@(t.CompletionPercentage)%"></div></div>
+              <div class="small text-muted text-center mt-1">@t.CompletionPercentage%</div>
+            </td>
+            <td class="text-center fw-semibold">@t.ScheduledSessionsCount</td>
+            <td class="text-center">@(t.UnscheduledSessionsCount > 0 ? Html.Raw($"<span class='text-warning fw-semibold'>{t.UnscheduledSessionsCount}</span>") : Html.Raw("<span class='text-muted'>0</span>"))</td>
+            <td class="text-center">
+                <a href="@Url.Action("Details", new { id = t.Id, tab = "conflicts" })" class="text-decoration-none">
+                    @if (t.CriticalConflictsCount > 0 || t.WarningConflictsCount > 0)
+                    {
+                        if (t.CriticalConflictsCount > 0)
+                        {
+                            <span class="badge bg-danger rounded-pill me-1" title="Critical Conflicts"><i class="bi bi-x-circle-fill"></i> @t.CriticalConflictsCount Critical</span>
+                        }
+                        if (t.WarningConflictsCount > 0)
+                        {
+                            <span class="badge bg-warning text-dark rounded-pill" title="Warning Conflicts"><i class="bi bi-exclamation-triangle-fill"></i> @t.WarningConflictsCount Warning@(t.WarningConflictsCount > 1 ? "s" : "")</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="badge bg-success-subtle text-success rounded-pill"><i class="bi bi-check-circle-fill"></i> 0</span>
+                    }
+                </a>
+            </td>
+            <td class="text-muted small">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-soft" asp-action="Details" asp-route-id="@t.Id" asp-route-highlight="@(t.MatchSummaries != null && t.MatchSummaries.Any() ? t.SearchQuery : null)" title="@L.T("View details")"><i class="bi bi-eye"></i></a>
+              @if (t.CanGenerate) {
+                <form asp-action="Generate" asp-route-id="@t.Id" method="post" class="d-inline">@Html.AntiForgeryToken()
+                  <button class="btn btn-sm btn-soft-warning" title="@(t.HasEntries ? L.T("Regenerate All") : L.T("Generate"))"><i class="bi bi-magic"></i></button>
+                </form>
+              }
+              <button class="btn btn-sm btn-soft" data-bs-toggle="modal" data-bs-target="#actionsModal_@t.Id" title="@L.T("Actions")"><i class="bi bi-three-dots-vertical"></i></button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+</div>
+
+@foreach (var t in Model.Timetables) {
+    var badgeClass = t.DisplayStatus switch {
+        "Draft" => "badge-info",
+        "Generated" => "badge-warning",
+        "SubmittedForApproval" => "text-white",
+        "UnderReview" => "text-white",
+        "NeedsRevision" => "badge-danger",
+        "Approved" => "badge-success",
+        "Published" => "badge-success",
+        "Archived" => "bg-secondary text-white",
+        _ => "bg-light text-dark"
+    };
+    var statusStyle = t.DisplayStatus switch {
+        "SubmittedForApproval" => "background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); border-color: #fda085;",
+        "UnderReview" => "background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); border-color: #fbc2eb;",
+        _ => ""
+    };
+    var statusIcon = t.DisplayStatus switch {
+        "Draft" => "bi-pencil-square",
+        "Generated" => "bi-magic",
+        "Published" => "bi-check-circle-fill",
+        "SubmittedForApproval" => "bi-hourglass-split",
+        "UnderReview" => "bi-search",
+        "NeedsRevision" => "bi-exclamation-triangle",
+        "Approved" => "bi-patch-check-fill",
+        "Archived" => "bi-archive",
+        _ => "bi-info-circle"
+    };
+
+    <div class="modal fade" id="actionsModal_@t.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0 bg-light">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-sliders me-2"></i> @L.T("TimetableActions")</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <!-- Timetable Summary Card -->
+                    <div class="p-3 bg-white border-bottom">
+                        <div class="fw-bold fs-5 mb-1 text-primary">@t.Name</div>
+                        <div class="row g-2 small text-muted mb-2">
+                            <div class="col-6"><strong>@L.T("Program"):</strong> @(t.ProgramName ?? "--")</div>
+                            <div class="col-6"><strong>@L.T("Semester"):</strong> @t.SemesterName</div>
+                            <div class="col-6"><strong>@L.T("Status"):</strong> <span class="badge badge-status @badgeClass" style="@statusStyle"><i class="bi @statusIcon me-1"></i> @L.TranslateTimetableStatus(t.DisplayStatus)</span></div>
+                            <div class="col-6"><strong>@L.T("Completion"):</strong> @t.CompletionPercentage%</div>
+                            <div class="col-6"><strong>@L.T("Scheduled"):</strong> @t.ScheduledSessionsCount</div>
+                            <div class="col-6"><strong>@L.T("Unscheduled"):</strong> @t.UnscheduledSessionsCount</div>
+                            <div class="col-6"><strong>@L.T("Conflicts"):</strong>
+                                @if (t.CriticalConflictsCount > 0)
+                                {
+                                    <span class="badge bg-danger me-1">@t.CriticalConflictsCount</span>
+                                }
+                                @if (t.WarningConflictsCount > 0)
+                                {
+                                    <span class="badge bg-warning text-dark">@t.WarningConflictsCount</span>
+                                }
+                                @if (t.CriticalConflictsCount == 0 && t.WarningConflictsCount == 0)
+                                {
+                                    <span>0</span>
+                                }
+                            </div>
+                            <div class="col-6"><strong>@L.T("CreatedDate"):</strong> @t.CreatedAt.ToString("yyyy-MM-dd")</div>
+                        </div>
+                        @if (t.UnscheduledSessionsCount > 0)
+                        {
+                            <div class="alert alert-warning py-2 mb-0 mt-2 small border-warning">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                @L.T("This timetable has unscheduled sessions.")
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="p-3 bg-light">
+                        <!-- Section 1: Main Actions -->
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">@L.T("MainActions")</h6>
+                        <div class="d-grid gap-2 mb-4">
+                            <a class="btn btn-outline-primary text-start" asp-action="Details" asp-route-id="@t.Id">
+                                <i class="bi bi-eye me-2"></i> <strong>@L.T("View Details")</strong>
+                                <div class="small text-muted ms-4 action-description">@L.T("OpenTimetableDetailsDescription")</div>
+                            </a>
+                            
+                            @if(canManage) {
+@if (t.CanGenerate) {
+                                @if (t.HasEntries)
+                                {
+                                    var confirmMsg = L.Lang() == "ar" ? "هل أنت متأكد من إعادة توليد هذا الجدول؟ قد يتم استبدال الحصص الحالية." : "Are you sure you want to regenerate this timetable? Existing sessions may be replaced.";
+                                    <form asp-action="Generate" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0" onsubmit="return confirm('@confirmMsg');">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-outline-warning text-start w-100">
+                                            <i class="bi bi-magic me-2"></i> <strong>@L.T("Regenerate")</strong>
+                                            <div class="small text-muted ms-4 action-description">@L.T("RegenerateDescription")</div>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="Generate" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-outline-primary text-start w-100">
+                                            <i class="bi bi-magic me-2"></i> <strong>@L.T("Generate")</strong>
+                                            <div class="small text-muted ms-4 action-description">@L.T("RegenerateDescription")</div>
+                                        </button>
+                                    </form>
+                                }
+                            }
+
+                            <a class="btn btn-outline-secondary text-start" asp-action="Details" asp-route-id="@t.Id" asp-route-edit="true">
+                                <i class="bi bi-pencil me-2"></i> <strong>@L.T("Manual Edit Mode")</strong>
+                                <div class="small text-muted ms-4 action-description">@L.T("ManualEditDescription")</div>
+                            </a>
+}
+                        </div>
+
+                        <!-- Section 2: Output -->
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">@L.T("Output")</h6>
+                        <div class="d-grid gap-2 mb-4">
+                            <button type="button" class="btn btn-outline-secondary text-start btn-print-timetable" data-id="@t.Id" data-name="@t.Name" data-bs-dismiss="modal">
+                                <i class="bi bi-printer me-2"></i> <strong>@L.T("Print")</strong>
+                                <div class="small text-muted ms-4 action-description">@L.T("PrintDescription")</div>
+                            </button>
+                            <a class="btn btn-outline-secondary text-start" asp-action="ExportCsv" asp-route-id="@t.Id">
+                                <i class="bi bi-filetype-csv me-2"></i> <strong>@L.T("Export CSV")</strong>
+                                <div class="small text-muted ms-4 action-description">@L.T("ExportCsvDescription")</div>
+                            </a>
+                        </div>
+
+                        <!-- Section 3: Workflow -->
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">@L.T("Workflow")</h6>
+                        <div class="d-grid gap-2 mb-4">
+                            @if (t.CriticalConflictsCount > 0 || t.WarningConflictsCount > 0)
+                            {
+                                <a class="btn btn-outline-danger text-start" asp-action="Details" asp-route-id="@t.Id" asp-route-tab="conflicts">
+                                    <i class="bi bi-shield-exclamation me-2"></i> <strong>@L.T("Conflict Resolver")</strong>
+                                    <div class="small text-muted ms-4">@L.T("Review and resolve timetable conflicts.")</div>
+                                </a>
+                            }
+
+                            @if(canManage) {
+@if (t.CanPublish) {
+                                <form asp-action="Publish" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0" onsubmit="return confirm('@L.T("Are you sure you want to publish this timetable?")');">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-outline-success text-start w-100">
+                                        <i class="bi bi-check2-circle me-2"></i> <strong>@L.T("Publish")</strong>
+                                        <div class="small text-muted ms-4">@L.T("Publish this timetable to be available for students and instructors.")</div>
+                                    </button>
+                                </form>
+                            }
+                            @if (t.CanUnpublish) {
+                                <form asp-action="Unpublish" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-outline-warning text-start w-100">
+                                        <i class="bi bi-arrow-counterclockwise me-2"></i> <strong>@L.T("Unpublish")</strong>
+                                        <div class="small text-muted ms-4">@L.T("Revert timetable to generated state.")</div>
+                                    </button>
+                                </form>
+                            }
+                            <form asp-action="Duplicate" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-outline-secondary text-start w-100">
+                                    <i class="bi bi-files me-2"></i> <strong>@L.T("Duplicate")</strong>
+                                    <div class="small text-muted ms-4 action-description">@L.T("DuplicateDescription")</div>
+                                </button>
+                            </form>
+                            <form asp-action="Archive" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0" onsubmit="return confirm('@L.T("Are you sure you want to archive this timetable?")');">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-outline-secondary text-start w-100">
+                                    <i class="bi bi-archive me-2"></i> <strong>@L.T("Archive")</strong>
+                                    <div class="small text-muted ms-4 action-description">@L.T("ArchiveDescription")</div>
+                                </button>
+                            </form>
+}
+                        </div>
+
+                        <!-- Section 4: Danger Zone -->
+                        @if(canManage) {
+@if (t.CanDelete) {
+                            <h6 class="fw-bold small text-uppercase text-danger mb-2">@L.T("DangerZone")</h6>
+                            <div class="d-grid gap-2">
+                                <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-grid m-0 p-0" onsubmit="return confirm('@L.T("Are you sure you want to permanently delete this timetable?")');">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-outline-danger text-start w-100">
+                                        <i class="bi bi-trash me-2"></i> <strong>@L.T("Delete (Standard)")</strong>
+                                        <div class="small text-muted ms-4 action-description">@L.T("DeleteUnusedTimetableDescription")</div>
+                                    </button>
+                                </form>
+                                @if (User.IsInRole("SystemAdministrator"))
+                                {
+                                    <button type="button" class="btn btn-danger text-start w-100" onclick="openHardDeleteModal(@t.Id, '@t.Name.Replace("'", "\\'")')">
+                                        <i class="bi bi-trash3-fill me-2"></i> <strong>@L.T("Delete Permanently (Admin)")</strong>
+                                        <div class="small text-white-50 ms-4 action-description">@L.T("ForceDeleteTimetableDescription")</div>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    }</div>
+                </div>
+                <div class="modal-footer border-top p-3 bg-white">
+                    <button type="button" class="btn btn-secondary w-100" data-bs-dismiss="modal">@L.T("Close")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ============== Print Options Modal ============== -->
+@await Html.PartialAsync("_PrintOptionsModal")
+
+@section Scripts {
+    <script>
+        function openHardDeleteModal(id, name) {
+            document.getElementById('hardDeleteTimetableId').value = id;
+            document.getElementById('hardDeleteTimetableName').textContent = name;
+            document.getElementById('hardDeleteConfirmInput').value = '';
+            document.getElementById('hardDeleteSubmitBtn').disabled = true;
+            
+            // Show loading summary
+            document.getElementById('hardDeleteSummaryContent').innerHTML = '<div class="text-center py-3"><div class="spinner-border text-danger" role="status"></div><div class="mt-2 text-muted small">Loading impact summary...</div></div>';
+            
+            var modal = new bootstrap.Modal(document.getElementById('hardDeleteModal'));
+            modal.show();
+
+            // Fetch summary
+            fetch(`@Url.Action("GetDeletionSummary", "Timetables")/${id}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('hardDeleteSummaryContent').innerHTML = `
+                        <ul class="list-group list-group-flush mb-0 small">
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Schedule Entries to delete <span class="badge bg-danger rounded-pill">${data.scheduleEntriesCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Unscheduled Sessions <span class="badge bg-danger rounded-pill">${data.unscheduledSessionsCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Approval Records <span class="badge bg-danger rounded-pill">${data.approvalRecordsCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Notifications <span class="badge bg-danger rounded-pill">${data.notificationsCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Conflict Records <span class="badge bg-danger rounded-pill">${data.conflictsCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Lab Subgroups <span class="badge bg-danger rounded-pill">${data.labSubgroupsCount}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-light">
+                                Activity Logs <span class="badge bg-warning text-dark rounded-pill">${data.activityLogsCount}</span>
+                            </li>
+                        </ul>
+                    `;
+                })
+                .catch(error => {
+                    document.getElementById('hardDeleteSummaryContent').innerHTML = '<div class="alert alert-warning small py-2 mb-0"><i class="bi bi-exclamation-triangle"></i> @L.T("Failed to load summary counts. The delete operation will still process all cascades.")</div>';
+                });
+        }
+
+        document.getElementById('hardDeleteConfirmInput')?.addEventListener('input', function() {
+            var submitBtn = document.getElementById('hardDeleteSubmitBtn');
+            if (submitBtn) submitBtn.disabled = (this.value !== 'DELETE');
+        });
+
+        window.recalculateSingleTimetable = async function(id, btnEl) {
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> @L.T("Scanning...")';
+            }
+            var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+            try {
+                var resp = await fetch('/Timetables/RecalculateTimetableHealth/' + encodeURIComponent(id), {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                var data = await resp.json();
+                if (data && data.success) {
+                    var modalEl = document.getElementById('integrityDetailsModal');
+                    if (modalEl) {
+                        var modalInst = bootstrap.Modal.getInstance(modalEl);
+                        if (modalInst) modalInst.hide();
+                    }
+                    if (typeof loadHealthSummary === 'function') loadHealthSummary();
+                    alert('@L.T("Scan completed successfully.")');
+                } else {
+                    alert((data && data.message) ? data.message : '@L.T("An error occurred during the scan.")');
+                }
+            } catch (err) {
+                alert('@L.T("An error occurred during the scan.")');
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = '<i class="bi bi-arrow-repeat"></i> @L.T("Recalculate This Timetable")';
+                }
+            }
+        };
+    </script>
+}
+
+<div class="modal fade" id="hardDeleteModal" tabindex="-1" aria-labelledby="hardDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="DeletePermanently" method="post">
+            <input type="hidden" name="id" id="hardDeleteTimetableId" />
+            <div class="modal-content border-danger border-2 shadow-lg">
+                <div class="modal-header bg-danger text-white border-0 pb-3">
+                    <h5 class="modal-title fw-bold" id="hardDeleteModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i> @L.T("Danger: Permanent Hard Delete")
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    <p class="mb-3 text-dark">
+                        @L.T("Are you absolutely sure you want to permanently delete the timetable:") <br/>
+                        <strong class="fs-5 text-danger" id="hardDeleteTimetableName"></strong>?
+                    </p>
+                    
+                    <div class="alert alert-danger mb-3 p-3 shadow-inner">
+                        <h6 class="alert-heading fw-bold"><i class="bi bi-database-x"></i> @L.T("This action will aggressively cascade and wipe:")</h6>
+                        <div id="hardDeleteSummaryContent" class="mt-2">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                    
+                    <p class="text-muted small fw-semibold">
+                        <i class="bi bi-info-circle text-primary"></i> @L.T("Note: General entities like Rooms, Courses, Instructors, and Programs are safe and will NOT be deleted.")
+                    </p>
+
+                    <div class="mb-2 mt-4">
+                        <label for="hardDeleteConfirmInput" class="form-label fw-bold text-dark">
+                            @L.T("To proceed, please type the word") <span class="badge bg-danger">@L.T("DELETE")</span> @L.T("below"):
+                        </label>
+                        <input type="text" id="hardDeleteConfirmInput" class="form-control form-control-lg border-danger text-center fw-bold" autocomplete="off" placeholder="DELETE" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light pt-0">
+                    <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">@L.T("Cancel & Keep Safe")</button>
+                    <button type="submit" id="hardDeleteSubmitBtn" class="btn btn-danger fw-bold" disabled>
+                        <i class="bi bi-trash3-fill"></i> @L.T("Yes, Permanently Delete All")
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+

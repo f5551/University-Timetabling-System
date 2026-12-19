@@ -1,0 +1,855 @@
+﻿@using UniversityTimetablingSystem.Web.Helpers
+@using UniversityTimetablingSystem.Infrastructure.Data
+@using UniversityTimetablingSystem.Infrastructure.Services
+@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext DbContext
+@inject IPermissionService PermissionService
+@inject UniversityTimetablingSystem.Application.Interfaces.ICurrentUserDisplayService CurrentUserService
+@{
+    var current = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string Active(string c) => string.Equals(current, c, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+    
+    var uid = int.TryParse(User?.FindFirstValue(ClaimTypes.NameIdentifier), out var u) ? u : 0;
+    var lang = L.Lang();
+    var dir  = L.Dir();
+    var isRtl = L.IsRtl();
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    var currentUserDisplay = await CurrentUserService.GetCurrentUserDisplayAsync(uid, lang);
+    var userName = currentUserDisplay.UserName;
+    var initial = currentUserDisplay.Initials;
+    var userRoleName = currentUserDisplay.RoleDisplayName;
+    var currentSemester = DbContext.Semesters.AsNoTracking().FirstOrDefault(s => s.IsCurrent);
+    
+    var userPerms = await PermissionService.GetUserPermissionsAsync(uid);
+    bool HasPerm(string code) => userPerms.TryGetValue(code, out bool allowed) && allowed;
+    bool HidePage(string code) => userPerms.TryGetValue(code + ".HidePage", out bool allowed) && allowed;
+
+    bool canAddCourse = HasPerm("Courses.Create");
+    bool canAddRoom = HasPerm("Rooms.Create");
+    bool canAddInstructor = HasPerm("Instructors.Create");
+    bool canAddDepartment = HasPerm("Departments.Create");
+    bool canAddGroup = HasPerm("StudentGroups.Create");
+    bool canAddTimetable = HasPerm("Timetables.Create");
+    bool canViewConflicts = HasPerm("Timetables.ViewConflicts");
+    bool canViewSemesters = HasPerm("Semesters.View");
+    bool canViewActivityLogs = HasPerm("ActivityLogs.View");
+    bool canViewReports = HasPerm("Reports.View") || HasPerm("Timetables.View"); // Fallback to Timetables.View if Reports.View isn't seeded
+
+    // Get Settings
+}
+<!DOCTYPE html>
+<html lang="@lang" dir="@dir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - University Timetabling System</title>
+    @if (L.Dir() == "rtl")
+    {
+        <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
+    }
+    else
+    {
+        <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    }
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/theme.css"      asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/layout.css"     asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css"  asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pages.css"      asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css"       asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reports.css"    asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reports-print.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/rtl.css"        asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/font-overrides.css" asp-append-version="true" />
+    <style>
+        @@media print {
+            .sidebar, .topbar, .no-print, .btn, .breadcrumb, .alert-dismissible .btn-close { display: none !important; }
+            .app-shell { display: block !important; height: auto !important; }
+            .main-content { margin-left: 0 !important; margin-right: 0 !important; margin-top: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+            body { background-color: #fff !important; }
+            .card { border: none !important; box-shadow: none !important; }
+            .card-header, .card-footer { display: none !important; }
+            .card-body { padding: 0 !important; }
+            table { width: 100% !important; border-collapse: collapse !important; page-break-inside: auto !important; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            thead { display: table-header-group; }
+            tfoot { display: table-footer-group; }
+            .table-responsive { overflow: visible !important; }
+            @@page { size: A4; margin: 1.5cm; }
+        }
+    </style>
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="@dir">
+@if (User?.Identity?.IsAuthenticated == true)
+{
+    <div class="app-shell">
+        <!-- ============ Sidebar ============ -->
+        <div class="sidebar-shell">
+            <aside class="sidebar" id="appSidebar">
+                <div class="brand">
+                <div class="brand-icon-box"><i class="bi bi-calendar3-week"></i></div>
+                <div class="brand-text-box">
+                    <div class="brand-title">@L.T("UniversityBrand")</div>
+                    <div class="brand-sub">@L.T("TimetablingSystemBrand")</div>
+                </div>
+            </div>
+            
+            <nav class="nav flex-column nav-main">
+                @{
+                    var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+
+                    bool canViewDashboard = perms.CanViewDashboard;
+                    bool canViewTimetablesMenu = perms.CanViewTimetablesMenu;
+                    bool canViewConfig = perms.CanViewConfigurationMenu;
+                    bool canViewSystem = perms.CanManageSystem;
+                    bool canViewApprovalQueue = perms.CanViewApprovalQueue;
+                    bool canViewReportsMenu = perms.CanViewReports; 
+                    bool canViewAcademic = perms.CanViewConfigurationMenu;
+                }
+
+                @if (canViewDashboard || canViewTimetablesMenu || canViewApprovalQueue) {
+                    <div class="nav-section">@L.T("Overview")</div>
+                    @if (canViewDashboard && !HidePage("Dashboard")) { <a class="nav-link @(current == "Dashboard" ? "active" : "")" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid-1x2-fill"></i> <span>@L.T("Dashboard")</span></a> }
+                    @if (canViewTimetablesMenu && !HidePage("Timetables")) { <a class="nav-link @(current == "Timetables" && ViewContext.RouteData.Values["action"]?.ToString() != "MyApprovalQueue" ? "active" : "")" asp-controller="Timetables" asp-action="Index"><i class="bi bi-calendar-day"></i> <span>@L.T("Timetables")</span></a> }
+                    @if (canViewApprovalQueue && (HasPerm("Timetables.Approve") || HasPerm("Approvals.ViewMyQueue"))) {
+                        <a class="nav-link @(current == "Timetables" && ViewContext.RouteData.Values["action"]?.ToString() == "MyApprovalQueue" ? "active" : "")" asp-controller="Timetables" asp-action="MyApprovalQueue"><i class="bi bi-clipboard-check"></i> <span>@L.T("My Approval Queue")</span></a>
+                    }
+                }
+
+                @if (perms.IsInstructor) {
+                    <div class="nav-section">@L.T("Overview")</div>
+                    <a class="nav-link @Active("InstructorDashboard")" asp-controller="InstructorDashboard" asp-action="Index"><i class="bi bi-grid-1x2-fill"></i> <span>@L.T("My Profile")</span></a>
+                }
+
+                @if (canViewAcademic) {
+                    <div class="nav-section">@L.T("Academic")</div>
+                    @if (!HidePage("Colleges")) { <a class="nav-link @Active("Colleges")" asp-controller="Colleges" asp-action="Index"><i class="bi bi-buildings"></i> <span>@L.T("Colleges")</span></a> }
+                    @if (!HidePage("Departments")) { <a class="nav-link @Active("Departments")" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3"></i> <span>@L.T("Departments")</span></a> }
+                    @if (!HidePage("Programs")) { <a class="nav-link @Active("Programs")" asp-controller="Programs" asp-action="Index"><i class="bi bi-mortarboard"></i> <span>@L.T("Programs")</span></a> }
+                    @if (!HidePage("Courses")) { <a class="nav-link @Active("Courses")" asp-controller="Courses" asp-action="Index"><i class="bi bi-book"></i> <span>@L.T("Courses")</span></a> }
+                    @if (!HidePage("Instructors")) { <a class="nav-link @Active("Instructors")" asp-controller="Instructors" asp-action="Index"><i class="bi bi-person-video3"></i> <span>@L.T("Instructors")</span></a> }
+                    @if (!HidePage("StudentGroups")) { <a class="nav-link @Active("Groups")" asp-controller="Groups" asp-action="Index"><i class="bi bi-people"></i> <span>@L.T("Student Groups")</span></a> }
+                }
+
+                @if (canViewReportsMenu && canViewReports && !HidePage("Reports")) {
+                    <div class="nav-section">@L.T("OperationsReports")</div>
+                    <a class="nav-link @Active("Reports")" asp-controller="Reports" asp-action="Index"><i class="bi bi-file-earmark-bar-graph"></i> <span>@L.T("Reports")</span></a>
+                }
+
+                @if (canViewAcademic) {
+                    @if (!HidePage("Rooms")) {
+                        <div class="nav-section">@L.T("Resources")</div>
+                        <a class="nav-link @Active("Rooms")" asp-controller="Rooms" asp-action="Index"><i class="bi bi-door-closed"></i> <span>@L.T("Rooms")</span></a>
+                    }
+                }
+
+                @if (canViewConfig) {
+                    <div class="nav-section">@L.T("Configuration")</div>
+                    @if (!HidePage("Semesters")) { <a class="nav-link @Active("Semesters")" asp-controller="Semesters" asp-action="Index"><i class="bi bi-calendar-check"></i> <span>@L.T("Semesters")</span></a> }
+                    @if (!HidePage("TimeSlots")) { <a class="nav-link @Active("TimeSlots")" asp-controller="TimeSlots" asp-action="Index"><i class="bi bi-clock"></i> <span>@L.T("Time Slots")</span></a> }
+                }
+
+                @if (canViewSystem) {
+                    <div class="nav-section">@L.T("System")</div>
+                    @if (!HidePage("Users")) {
+                        <a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-shield-lock"></i> <span>@L.T("Users & Roles")</span></a>
+                    }
+                    @if (!HidePage("Settings")) { <a class="nav-link @Active("Settings")" asp-controller="Settings" asp-action="Index"><i class="bi bi-gear"></i> <span>@L.T("Settings")</span></a> }
+                    @if (canViewActivityLogs && !HidePage("ActivityLogs")) {
+                        <a class="nav-link @Active("ActivityLogs")" asp-controller="ActivityLogs" asp-action="Index"><i class="bi bi-activity"></i> <span>@L.T("Activity Logs")</span></a>
+                    }
+                }
+                
+                <a class="nav-link @Active("Help")" asp-controller="Help" asp-action="Index"><i class="bi bi-question-circle"></i> <span>@L.T("Help Center")</span></a>
+            </nav>
+            
+            <!-- Admin Profile Block -->
+            <div class="sidebar-footer">
+                <div class="user-card">
+                    <div class="user-card-info">
+                        <div class="avatar-wrapper">
+                            <div class="avatar">@initial</div>
+                            <div class="status-dot"></div>
+                        </div>
+                        <div>
+                            <div class="uname">@userName</div>
+                            <div class="urole">@userRoleName</div>
+                        </div>
+                    </div>
+                </div>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    <button class="btn-logout" type="submit"><i class="bi bi-box-arrow-right"></i> <span>@L.T("Logout")</span></button>
+                </form>
+            </div>
+        </aside>
+        <button id="sidebarCollapseToggle" class="sidebar-collapse-toggle" aria-label="Toggle Sidebar" title="Collapse Sidebar" aria-expanded="true">
+            <i class="bi bi-chevron-left"></i>
+        </button>
+    </div>
+
+        <!-- ============ Main Content ============ -->
+        <main class="content">
+            
+            <!-- ============ Topbar ============ -->
+            <div class="topbar">
+                <div class="topbar-left d-flex align-items-center flex-wrap gap-2">
+                    @if (IsSectionDefined("TopbarLeft"))
+                    {
+                        @RenderSection("TopbarLeft", required: false)
+                    }
+                    else
+                    {
+                        <div class="crumb-icon"><i class="bi bi-box"></i></div>
+                        <span class="crumb-title">@(ViewData["Title"] ?? L.T("Dashboard"))</span>
+                    }
+                </div>
+                
+                <div class="topbar-right">
+                    <!-- Global Search -->
+                    <div class="global-search d-none d-md-flex position-relative">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control shadow-none" id="globalSearchInput" placeholder="@L.T("Search...")" autocomplete="off" style="width: 220px;">
+                        </div>
+                        <div id="globalSearchResults" class="dropdown-menu shadow-sm w-100 position-absolute" style="top: 100%; left: 0; display: none; max-height: 400px; overflow-y: auto; border-radius: 12px; margin-top: 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Current Semester -->
+                    <div class="current-semester d-none d-lg-flex align-items-center border-end pe-3">
+                        @if (currentSemester != null)
+                        {
+                            <div class="semester-badge-tb">
+                                <i class="bi bi-calendar-check-fill"></i>
+                                <span>@(lang == "ar" ? currentSemester.NameAr : currentSemester.NameEn)</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="semester-badge-tb text-warning border-warning" style="background:#FFFBEB;">
+                                <i class="bi bi-exclamation-circle-fill text-warning"></i>
+                                <span>@L.T("No semester selected")</span>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Quick Add -->
+                    @if (canAddCourse || canAddRoom || canAddInstructor || canAddDepartment || canAddGroup || canAddTimetable)
+                    {
+                        <div class="dropdown">
+                            <button class="btn btn-primary rounded-pill px-3 fw-semibold d-flex align-items-center gap-2" style="font-size:13px;" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-plus-circle-fill"></i> @L.T("Quick Add")
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="border-radius: 12px;">
+                                @if (canAddCourse) { <li><a class="dropdown-item py-2" href="/Courses?openAdd=true"><i class="bi bi-journal-plus me-2 text-primary"></i> @L.T("Add Course")</a></li> }
+                                @if (canAddRoom) { <li><a class="dropdown-item py-2" href="/Rooms?openAdd=true"><i class="bi bi-door-open me-2 text-primary"></i> @L.T("Add Room")</a></li> }
+                                @if (canAddInstructor) { <li><a class="dropdown-item py-2" href="/Instructors?openAdd=true"><i class="bi bi-person-plus me-2 text-primary"></i> @L.T("Add Instructor")</a></li> }
+                                @if (canAddDepartment) { <li><a class="dropdown-item py-2" href="/Departments?openAdd=true"><i class="bi bi-diagram-3 me-2 text-primary"></i> @L.T("Add Department")</a></li> }
+                                @if (canAddGroup) { <li><a class="dropdown-item py-2" href="/Groups?openAdd=true"><i class="bi bi-people me-2 text-primary"></i> @L.T("Add Student Group")</a></li> }
+                                @if (canAddTimetable) { <li><hr class="dropdown-divider"></li><li><a class="dropdown-item py-2" href="/Timetables/Create"><i class="bi bi-calendar-plus me-2 text-success"></i> <strong>@L.T("New Timetable")</strong></a></li> }
+                            </ul>
+                        </div>
+                    }
+
+                    <span class="tb-divider d-none d-lg-block"></span>
+
+                    <!-- Date Widget -->
+                    <div class="dt-widget d-none d-xl-flex">
+                        <i class="bi bi-calendar2-event text-primary opacity-75"></i>
+                        <span class="date" id="topbar-date"></span>
+                    </div>
+
+                    <!-- Language switch -->
+                    <div class="lang-switch-clean">
+                        <a class="btn @(!isRtl ? "active-lang" : "")" asp-controller="Language" asp-action="SetLanguage" asp-route-culture="en" asp-route-returnUrl="@returnUrl">@L.T("EN")</a>
+                        <a class="btn @(isRtl ? "active-lang" : "")" asp-controller="Language" asp-action="SetLanguage" asp-route-culture="ar" asp-route-returnUrl="@returnUrl" style="font-family:'Cairo',sans-serif">ع</a>
+                    </div>
+
+                    <!-- Notifications -->
+                    <div id="notif-dropdown-container">
+                        <button class="tb-icon-btn position-relative" type="button" data-bs-toggle="offcanvas" data-bs-target="#notificationsOffcanvas" aria-controls="notificationsOffcanvas" title="@L.T("Notifications")" id="notif-btn">
+                            <i class="bi bi-bell"></i>
+                            <span id="notif-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size: 0.65rem; padding: 0.25em 0.5em; border: 2px solid #fff;">0</span>
+                        </button>
+                        
+                    </div>
+                    
+                    <!-- Admin Topbar Profile Dropdown -->
+                    <div class="dropdown">
+                        <div class="tb-user" data-bs-toggle="dropdown" aria-expanded="false">
+                            <div class="avatar position-relative">
+                                @initial
+                                <span class="position-absolute bottom-0 end-0 p-1 bg-success border border-light rounded-circle" style="width:10px; height:10px; transform: translate(20%, 20%);"></span>
+                            </div>
+                            <span class="uname d-none d-md-inline">@userName</span>
+                            <i class="bi bi-chevron-down text-muted ms-1" style="font-size: 0.75rem;"></i>
+                        </div>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="border-radius: 12px; min-width: 220px; margin-top: 8px;">
+                            <li class="px-3 py-2 border-bottom">
+                                <div class="fw-bold text-dark">@userName</div>
+                                <div class="text-muted small">@userRoleName</div>
+                            </li>
+                            <li><a class="dropdown-item py-2 mt-1 disabled" href="#"><i class="bi bi-person me-2 text-muted"></i> @L.T("View Profile")</a></li>
+                            <li><a class="dropdown-item py-2 disabled" href="#"><i class="bi bi-gear me-2 text-muted"></i> @L.T("Account Settings")</a></li>
+                            @if (canViewActivityLogs) {
+                                <li><a class="dropdown-item py-2" asp-controller="ActivityLogs" asp-action="Index"><i class="bi bi-activity me-2 text-muted"></i> @L.T("Activity Logs")</a></li>
+                            }
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                    <button type="submit" class="dropdown-item py-2 text-danger fw-medium"><i class="bi bi-box-arrow-right me-2"></i> @L.T("Logout")</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ Page Content ============ -->
+            <div class="page-wrap">
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-3">
+                        <i class="bi bi-check-circle-fill fs-5"></i> 
+                        <div>@TempData["Success"]</div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-3">
+                        <i class="bi bi-exclamation-triangle-fill fs-5"></i> 
+                        <div>@TempData["Error"]</div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+
+    <!-- ============== Notifications Offcanvas ============== -->
+    <div class="offcanvas offcanvas-end shadow" tabindex="-1" id="notificationsOffcanvas" aria-labelledby="notificationsOffcanvasLabel">
+        <div class="offcanvas-header border-bottom bg-light">
+            <h5 class="offcanvas-title fw-bold" id="notificationsOffcanvasLabel">
+                <i class="bi bi-bell me-2"></i>@L.T("Notifications")
+            </h5>
+            <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body p-0 d-flex flex-column" style="background-color: #fcfcfc;">
+            <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-white">
+                <button class="btn btn-sm btn-outline-primary" onclick="markAllAsRead()">
+                    <i class="bi bi-check2-all me-1"></i>@L.T("Mark all as read")
+                </button>
+                <a href="/Notifications/Index" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>@L.T("View all")
+                </a>
+            </div>
+            <div class="list-group list-group-flush flex-grow-1 overflow-auto" id="notif-offcanvas-list">
+                <div class="p-5 text-center text-muted">
+                    <span class="spinner-border spinner-border-sm me-2"></span> @L.T("Loading...")
+                </div>
+            </div>
+            <div class="p-3 border-top text-center bg-white mt-auto">
+                <a href="/Notifications/Index" class="text-decoration-none fw-bold text-primary">@L.T("View all notifications")</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============== Global Unlink Modal ============== -->
+    <div class="modal fade" id="unlinkModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+          <div class="modal-header border-bottom-0 bg-danger text-white">
+            <h5 class="modal-title"><i class="bi bi-link-45deg"></i> @L.T("Unlink Data")</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="unlinkModalContent">
+              <div class="text-center p-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span> @L.T("Loading...")</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top-0 bg-light">
+            <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+            <form id="unlinkModalForm" method="post" style="display:inline;" onsubmit="return confirm('@L.T("Are you sure you want to completely sever these relationships?")');">
+              @Html.AntiForgeryToken()
+              <button type="submit" class="btn btn-danger" id="unlinkModalConfirmBtn" disabled><i class="bi bi-scissors"></i> @L.T("Confirm Unlink")</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+        window.Translations = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> {
+            { "Loading...", L.T("Loading...") },
+            { "Saving...", L.T("Saving...") },
+            { "Failed to load", L.T("Failed to load") },
+            { "Failed to load record.", L.T("Failed to load record.") },
+            { "Active", L.T("Active") },
+            { "Inactive", L.T("Inactive") },
+            { "Not assigned", L.T("Not assigned") },
+            { "Yes", L.T("Yes") },
+            { "No", L.T("No") },
+            { "Select Year", L.T("Select Year") },
+            { "No student groups found matching the selected filters.", L.T("No student groups found matching the selected filters.") },
+            { "Yr:", L.T("Yr:") },
+            { "Sec:", L.T("Sec:") },
+            { "Std:", L.T("Std:") },
+            { "Select an option", L.T("Select an option") },
+            { "Are you sure you want to delete this item?", L.T("Are you sure you want to delete this item?") },
+            { "Add Department", L.T("Add Department") },
+            { "Edit Department", L.T("Edit Department") },
+            { "Create a department and link it to its college for scheduling readiness.", L.T("Create a department and link it to its college for scheduling readiness.") },
+            { "Update the department details.", L.T("Update the department details.") },
+            { "Save Department", L.T("Save Department") },
+            { "Update Department", L.T("Update Department") },
+            { "Loading details...", L.T("Loading details...") },
+            { "Unable to load details. Please try again.", L.T("Unable to load details. Please try again.") },
+            { "-- Select --", L.T("-- Select --") },
+            { "Add College", L.T("Add College") },
+            { "Edit College", L.T("Edit College") },
+            { "Create a new college and prepare it for academic scheduling.", L.T("Create a new college and prepare it for academic scheduling.") },
+            { "Update the college details.", L.T("Update the college details.") },
+            { "Save College", L.T("Save College") },
+            { "Update College", L.T("Update College") },
+            { "Failed to load college.", L.T("Failed to load college.") },
+            { "At least one program is required.", L.T("At least one program is required.") },
+            { "At least one semester is required.", L.T("At least one semester is required.") },
+            { "Sessions per week must be between 0 and 14.", L.T("Sessions per week must be between 0 and 14.") },
+            { "Lab Sessions per week must be between 0 and 14.", L.T("Lab Sessions per week must be between 0 and 14.") },
+            { "Session duration must be between 1 and 8 hours.", L.T("Session duration must be between 1 and 8 hours.") },
+            { "Code is required.", L.T("Code is required.") },
+            { "English name is required.", L.T("English name is required.") },
+            { "Arabic name is required.", L.T("Arabic name is required.") },
+            { "Please enter a valid email.", L.T("Please enter a valid email.") },
+            { "Department is required.", L.T("Department is required.") },
+            { "Please select a department.", L.T("Please select a department.") },
+            { "Max hours must be between 1 and 40.", L.T("Max hours must be between 1 and 40.") },
+            { "Code must be uppercase letters/digits/hyphen only.", L.T("Code must be uppercase letters/digits/hyphen only.") },
+            { "Name is required.", L.T("Name is required.") },
+            { "Type is required.", L.T("Type is required.") },
+            { "Capacity must be greater than 0.", L.T("Capacity must be greater than 0.") },
+            { "Building is required.", L.T("Building is required.") },
+            { "Please select a building.", L.T("Please select a building.") },
+            { "Floor must be 0 or greater.", L.T("Floor must be 0 or greater.") },
+            { "Academic Year is required.", L.T("Academic Year is required.") },
+            { "Status is required.", L.T("Status is required.") },
+            { "Start Date is required.", L.T("Start Date is required.") },
+            { "End Date is required.", L.T("End Date is required.") },
+            { "Order is required.", L.T("Order is required.") },
+            { "Order must be greater than 0.", L.T("Order must be greater than 0.") },
+            { "Start Time is required.", L.T("Start Time is required.") },
+            { "End Time is required.", L.T("End Time is required.") },
+            { "Code must be uppercase letters/digits/hyphen.", L.T("Code must be uppercase letters/digits/hyphen.") },
+            { "Floors Count is required.", L.T("Floors Count is required.") },
+            { "Floors Count must be greater than 0.", L.T("Floors Count must be greater than 0.") },
+            { "Username is required.", L.T("Username is required.") },
+            { "Full name is required.", L.T("Full name is required.") },
+            { "Role is required.", L.T("Role is required.") },
+            { "Password is required.", L.T("Password is required.") },
+            { "Password must be at least 6 characters.", L.T("Password must be at least 6 characters.") },
+            { "Please confirm the password.", L.T("Please confirm the password.") },
+            { "Passwords do not match.", L.T("Passwords do not match.") },
+            { "Program is required.", L.T("Program is required.") },
+            { "Please select a program.", L.T("Please select a program.") },
+            { "Semester is required.", L.T("Semester is required.") },
+            { "Please select a semester.", L.T("Please select a semester.") },
+            { "Study year must be between 1 and 8.", L.T("Study year must be between 1 and 8.") },
+            { "Students must be greater than 0.", L.T("Students must be greater than 0.") },
+            { "Max hours must be between 1 and 12.", L.T("Max hours must be between 1 and 12.") },
+            { "Duration must be between 1 and 480 minutes.", L.T("Duration must be between 1 and 480 minutes.") }
+        }));
+        
+        window.AppTexts = {
+            savedSuccessfully: "@L.T("SavedSuccessfully")",
+            confirmDelete: "@L.T("ConfirmDelete")",
+            roomNotAvailable: "@L.T("RoomNotAvailable")",
+            noPermission: "@L.T("NoPermission")",
+            instructorBusy: "@L.T("InstructorBusy")",
+            groupBusy: "@L.T("GroupBusy")"
+        };
+        window.T = function(key) {
+            return window.Translations[key] || key;
+        };
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            if (document.documentElement.lang === 'ar') {
+                document.querySelectorAll('[data-val="true"]').forEach(el => {
+                    Array.from(el.attributes).forEach(attr => {
+                        if (attr.name.startsWith('data-val-') && attr.name !== 'data-val-requiredif') {
+                            if (window.Translations[attr.value]) {
+                                attr.value = window.Translations[attr.value];
+                            }
+                        }
+                    });
+                });
+                
+                document.querySelectorAll('.field-validation-error, .invalid-feedback').forEach(el => {
+                    var txt = el.innerText.trim();
+                    if (txt && window.Translations[txt]) {
+                        el.innerText = window.Translations[txt];
+                    }
+                });
+            }
+        });
+    </script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/uts-utils.js" asp-append-version="true"></script>
+    <script src="~/js/inline-details.js" asp-append-version="true"></script>
+    <script>
+        // Real-time Clock & Date Widget Script
+        function updateClock() {
+            const clockEl = document.getElementById('topbar-clock');
+            const dateEl = document.getElementById('topbar-date');
+            if (clockEl || dateEl) {
+                const now = new Date();
+                const isAr = document.documentElement.lang === 'ar';
+                
+                if (clockEl) {
+                    const timeOpts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+                    clockEl.textContent = now.toLocaleTimeString('en-US', timeOpts);
+                }
+                if (dateEl) {
+                    const dateOpts = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+                    const locale = isAr ? 'ar-SA' : 'en-US';
+                    dateEl.textContent = now.toLocaleDateString(locale, dateOpts);
+                }
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock(); // Initial run
+
+        function timeAgo(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const seconds = Math.floor((now - date) / 1000);
+            if (seconds < 60) return "@L.T("Just now")";
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return minutes + " @L.T("m ago")";
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return hours + " @L.T("h ago")";
+            return Math.floor(hours / 24) + " @L.T("d ago")";
+        }
+
+        function fetchNotifications() {
+            fetch('/api/Notifications/Recent')
+                .then(r => { if (r.ok) return r.json(); throw new Error(); })
+                .then(data => {
+                    const badge = document.getElementById('notif-badge');
+                    if (data.unreadCount > 0) {
+                        badge.textContent = data.unreadCount;
+                        badge.classList.remove('d-none');
+                    } else {
+                        badge.classList.add('d-none');
+                    }
+
+                    const list = document.getElementById('notif-offcanvas-list');
+                    if (!list) return;
+                    
+                    let html = '';
+
+                    if (data.items.length === 0) {
+                        html = `<div class="p-5 text-center text-muted">
+                                    <i class="bi bi-bell-slash fs-1 d-block mb-3 opacity-50"></i>
+                                    @L.T("No notifications yet.")
+                                </div>`;
+                    } else {
+                        data.items.forEach(n => {
+                            const icon = utsEscapeHtml(n.iconClass || 'bi-info-circle text-primary');
+                            const bgClass = n.isRead ? 'bg-white' : 'bg-light';
+                            const borderAccent = n.isRead ? '' : 'border-start border-primary border-4';
+                            const dot = n.isRead ? '' : '<span class="position-absolute top-50 end-0 translate-middle-y bg-primary rounded-circle me-3" style="width: 8px; height: 8px;"></span>';
+                            const priorityBadge = n.priority === 'High' ? `<span class="badge bg-danger ms-2" style="font-size:0.6rem;">@L.T("High Priority")</span>` : '';
+                            const safeUrl = utsEscapeHtml(n.linkUrl || '#');
+                            
+                            html += `
+                                <a href="#" data-notif-id="${Number(n.id) || 0}" data-notif-url="${safeUrl}" onclick="clickNotification(event, this.dataset.notifId, this.dataset.notifUrl)" class="list-group-item list-group-item-action p-3 position-relative border-bottom ${bgClass} ${borderAccent}">
+                                    <div class="d-flex align-items-start gap-3 pe-4">
+                                        <div class="mt-1"><i class="bi ${icon} fs-4"></i></div>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold text-dark d-flex align-items-center">
+                                                ${utsEscapeHtml(n.title)} ${priorityBadge}
+                                            </div>
+                                            <div class="text-muted mt-1" style="font-size:0.85rem; line-height: 1.4;">${utsEscapeHtml(n.message || '')}</div>
+                                            <div class="text-muted mt-2" style="font-size:0.75rem;"><i class="bi bi-clock me-1"></i>${utsEscapeHtml(timeAgo(n.createdAtStr))}</div>
+                                        </div>
+                                    </div>
+                                    ${dot}
+                                </a>
+                            `;
+                        });
+                    }
+
+                    list.innerHTML = html;
+                })
+                .catch(err => console.error("Could not fetch notifications."));
+        }
+
+        function clickNotification(e, id, url) {
+            e.preventDefault();
+            const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            const token = tokenInput ? tokenInput.value : '';
+            const formData = new FormData();
+            if (token) formData.append('__RequestVerificationToken', token);
+            
+            fetch(`/api/Notifications/MarkAsRead/${id}`, { method: 'POST', body: formData })
+                .then(() => {
+                    if (url && url !== '#') window.location.href = url;
+                    else fetchNotifications();
+                });
+        }
+
+        function markAllAsRead() {
+            const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            const token = tokenInput ? tokenInput.value : '';
+            const formData = new FormData();
+            if (token) formData.append('__RequestVerificationToken', token);
+            
+            fetch('/api/Notifications/MarkAllAsRead', { method: 'POST', body: formData })
+                .then(() => fetchNotifications());
+        }
+
+        // Fetch on load
+        document.addEventListener('DOMContentLoaded', fetchNotifications);
+        // Poll every 60 seconds
+        setInterval(fetchNotifications, 60000);
+        
+
+        // Global Unlink Logic
+        document.addEventListener('click', async function (e) {
+            const btn = e.target.closest('.btn-unlink');
+            if (!btn) return;
+            e.preventDefault();
+
+            const infoUrl = btn.getAttribute('data-info-url');
+            const confirmUrl = btn.getAttribute('data-confirm-url');
+            
+            const modalEl = document.getElementById('unlinkModal');
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            const content = document.getElementById('unlinkModalContent');
+            const form = document.getElementById('unlinkModalForm');
+            const confirmBtn = document.getElementById('unlinkModalConfirmBtn');
+
+            content.innerHTML = '<div class="text-center p-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span> @L.T("Loading...")</div>';
+            form.setAttribute('action', confirmUrl);
+            confirmBtn.disabled = true;
+            modal.show();
+
+            try {
+                const res = await fetch(infoUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+                if (!res.ok) throw new Error();
+                const html = await res.text();
+                content.innerHTML = html;
+                
+                if (html.includes('data-has-links') && html.includes('true')) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.style.display = 'inline-block';
+                } else {
+                    confirmBtn.disabled = true;
+                    confirmBtn.style.display = 'none';
+                }
+            } catch (err) {
+                content.innerHTML = '<div class="alert alert-danger m-3"><i class="bi bi-exclamation-triangle"></i> @L.T("Failed to load linked data.")</div>';
+            }
+        });
+
+        document.getElementById('unlinkModalForm')?.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const form = e.target;
+            const confirmBtn = document.getElementById('unlinkModalConfirmBtn');
+            const content = document.getElementById('unlinkModalContent');
+            const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+            
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> @L.T("Unlinking...")';
+            
+            try {
+                const res = await fetch(form.getAttribute('action'), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: '__RequestVerificationToken=' + encodeURIComponent(token)
+                });
+                
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                
+                if (data.success) {
+                    content.innerHTML = `
+                        <div class="text-center p-4">
+                            <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3 text-success">@L.T("Unlinked Successfully")</h5>
+                            <p class="text-muted mt-2">${utsEscapeHtml(data.details || data.message || '')}</p>
+                        </div>
+                    `;
+                    confirmBtn.style.display = 'none';
+                    // Reload page after modal is closed to reflect changes
+                    const modalEl = document.getElementById('unlinkModal');
+                    modalEl.addEventListener('hidden.bs.modal', function () {
+                        window.location.reload();
+                    }, { once: true });
+                } else {
+                    throw new Error(data.message || 'Failed to unlink.');
+                }
+            } catch (err) {
+                alert(err.message || '@L.T("An error occurred while unlinking data.")');
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="bi bi-scissors"></i> @L.T("Confirm Unlink")';
+            }
+        });
+
+        // ================= Global Search =================
+        const searchInput = document.getElementById('globalSearchInput');
+        const searchResults = document.getElementById('globalSearchResults');
+        let searchTimeout;
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                clearTimeout(searchTimeout);
+                const term = this.value.trim();
+                
+                if (term.length < 2) {
+                    searchResults.style.display = 'none';
+                    return;
+                }
+
+                searchTimeout = setTimeout(() => {
+                    fetch(`/Search/Global?term=${encodeURIComponent(term)}`)
+                        .then(res => res.json())
+                        .then(data => {
+                            searchResults.innerHTML = '';
+                            if (data.length === 0) {
+                                searchResults.innerHTML = `<div class="p-3 text-center text-muted">@L.T("No results found")</div>`;
+                            } else {
+                                data.forEach(item => {
+                                    const a = document.createElement('a');
+                                    a.className = 'dropdown-item d-flex flex-column py-2 border-bottom';
+                                    a.href = item.url;
+                                    a.innerHTML = `
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-semibold text-truncate" style="max-width: 180px;">${utsEscapeHtml(item.code)} - ${utsEscapeHtml(item.title)}</span>
+                                            <span class="badge bg-secondary" style="font-size: 0.65rem;">${utsEscapeHtml(item.type)}</span>
+                                        </div>
+                                        <small class="text-muted text-truncate">${utsEscapeHtml(item.subtitle || '')}</small>
+                                    `;
+                                    searchResults.appendChild(a);
+                                });
+                            }
+                            searchResults.style.display = 'block';
+                        });
+                }, 300);
+            });
+
+            // Hide results when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                    searchResults.style.display = 'none';
+                }
+            });
+        }
+
+        // ================= Quick Add & Highlight Logic =================
+        document.addEventListener('DOMContentLoaded', function() {
+            const params = new URLSearchParams(window.location.search);
+            
+            // Handle openAdd
+            if (params.get('openAdd') === 'true') {
+                const addBtn = document.querySelector('.btn-add-entity, #btnAddDept, #btnAddCollege');
+                if (addBtn) {
+                    setTimeout(() => { addBtn.click(); }, 300);
+                }
+            }
+
+            // Handle highlightId
+            const highlightId = params.get('highlightId');
+            if (highlightId) {
+                const newUrl = window.location.pathname + window.location.search.replace(new RegExp(`[?&]highlightId=${highlightId}`), '').replace(/^&/, '?');
+                window.history.replaceState({}, document.title, newUrl || window.location.pathname);
+
+                setTimeout(() => {
+                    const row = document.querySelector(`tr[data-id="${highlightId}"]`);
+                    if (row) {
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        row.classList.add('row-highlight');
+                        setTimeout(() => row.classList.remove('row-highlight'), 4000);
+                    }
+                }, 500);
+            }
+        });
+    </script>
+    <script>
+        (function () {
+            const key = 'university-sidebar-collapsed';
+            const body = document.body;
+            const btn = document.getElementById('sidebarCollapseToggle');
+
+            function applyState(collapsed) {
+                body.classList.toggle('sidebar-collapsed', collapsed);
+                localStorage.setItem(key, collapsed ? 'true' : 'false');
+
+                if (btn) {
+                    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                    const titleStr = collapsed ? '@L.T("Expand Sidebar")' : '@L.T("Collapse Sidebar")';
+                    btn.setAttribute('title', titleStr);
+                    btn.setAttribute('aria-label', titleStr);
+                }
+                
+                // Toggle tooltips for sidebar links if Bootstrap tooltip is available
+                if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
+                    const tooltipTargets = document.querySelectorAll('.sidebar .nav-link, .btn-logout, .user-card');
+                    tooltipTargets.forEach(el => {
+                        let tooltipInstance = bootstrap.Tooltip.getInstance(el);
+                        if (collapsed) {
+                            if (!tooltipInstance) {
+                                let title = '';
+                                if (el.classList.contains('user-card')) {
+                                    title = el.querySelector('.uname')?.innerText;
+                                } else {
+                                    title = el.querySelector('span')?.innerText;
+                                }
+                                
+                                if (title) {
+                                    el.setAttribute('data-bs-title', title);
+                                    el.setAttribute('data-bs-placement', document.documentElement.dir === 'rtl' ? 'left' : 'right');
+                                    new bootstrap.Tooltip(el);
+                                }
+                            } else {
+                                tooltipInstance.enable();
+                            }
+                        } else {
+                            if (tooltipInstance) {
+                                tooltipInstance.disable();
+                            }
+                        }
+                    });
+                }
+            }
+
+            const saved = localStorage.getItem(key) === 'true';
+            applyState(saved);
+
+            if (btn) {
+                btn.addEventListener('click', function () {
+                    applyState(!body.classList.contains('sidebar-collapsed'));
+                });
+            }
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+
+

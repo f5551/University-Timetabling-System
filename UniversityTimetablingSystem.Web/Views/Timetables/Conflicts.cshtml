@@ -1,0 +1,142 @@
+@model List<UniversityTimetablingSystem.Web.ViewModels.TimetableConflictListVm>
+@{
+    ViewData["Title"] = L.T("Timetable Conflicts");
+}
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1"><i class="bi bi-shield-exclamation text-danger"></i> @L.T("Timetable Conflicts")</h1>
+        <div class="page-subtitle text-muted">@L.T("Review timetables that have unresolved conflicts and resolve them before publishing.")</div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card bg-danger text-white h-100">
+            <div class="card-body">
+                <div class="fs-6 mb-1">@L.T("Pending Critical")</div>
+                <div class="fs-2 fw-bold">@Model.Sum(m => m.PendingCount > 0 ? m.CriticalConflicts : 0)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body">
+                <div class="fs-6 mb-1">@L.T("Pending Warnings")</div>
+                <div class="fs-2 fw-bold">@Model.Sum(m => m.PendingCount > 0 ? m.WarningConflicts : 0)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="fs-6 mb-1">@L.T("Resolved")</div>
+                <div class="fs-2 fw-bold">@Model.Sum(m => m.ResolvedCount)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="fs-6 mb-1">@L.T("Timetables Affected")</div>
+                <div class="fs-2 fw-bold">@Model.Count</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">@L.T("Timetable")</th>
+                        <th>@L.T("Semester / Program")</th>
+                        <th>@L.T("Status")</th>
+                        <th>@L.T("Critical")</th>
+                        <th>@L.T("Warning")</th>
+                        <th>@L.T("Pending")</th>
+                        <th>@L.T("Last Checked")</th>
+                        <th class="text-end pe-4">@L.T("Actions")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-check-circle fs-1 text-success mb-3 d-block"></i>
+                                <h5>@L.T("No Conflicts Found")</h5>
+                                <p class="mb-0">@L.T("All generated timetables are clear of conflicts.")</p>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-semibold">
+                                    <a asp-controller="Timetables" asp-action="Details" asp-route-id="@item.TimetableId" class="text-decoration-none">@item.TimetableName</a>
+                                </td>
+                                <td>
+                                    <div>@item.SemesterName</div>
+                                    <div class="small text-muted">@item.ProgramName</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">@L.T(item.Status)</span>
+                                </td>
+                                <td>
+                                    @if (item.CriticalConflicts > 0)
+                                    {
+                                        <span class="badge bg-danger rounded-pill">@item.CriticalConflicts</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.WarningConflicts > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark rounded-pill">@item.WarningConflicts</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.PendingCount > 0)
+                                    {
+                                        <span class="badge border border-danger text-danger">@item.PendingCount @L.T("Pending")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge border border-success text-success"><i class="bi bi-check"></i> @L.T("Clear")</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="small text-muted" title="@item.LastChecked?.ToString("g")">
+                                        @(item.LastChecked.HasValue ? item.LastChecked.Value.ToString("MMM dd, HH:mm") : L.T("Never"))
+                                    </span>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <form asp-controller="Timetables" asp-action="DetectConflicts" asp-route-id="@item.TimetableId" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-light" title="@L.T("Recheck")">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                        </button>
+                                    </form>
+                                    <a asp-controller="Timetables" asp-action="Details" asp-route-id="@item.TimetableId" asp-route-tab="conflicts" class="btn btn-sm btn-primary">
+                                        @L.T("Resolve")
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

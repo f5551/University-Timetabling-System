@@ -1,0 +1,1469 @@
+@model TimetableCreateVm
+@{ ViewData["Title"] = L.T("New Timetable"); }
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title"><i class="bi bi-calendar-plus"></i> @L.T("New Timetable")</h1>
+    <div class="page-subtitle">@L.T("Configure scheduling scope and rules, and verify readiness before generating the timetable.")</div>
+  </div>
+  <a asp-action="Index" class="btn btn-soft"><i class="bi bi-arrow-left"></i> @L.T("Back")</a>
+</div>
+
+<style>
+  .cursor-pointer { cursor: pointer; }
+  .option-card { transition: all 0.2s ease-in-out; border-color: #e2e8f0; border-width: 2px; }
+  .option-card:hover { border-color: #cbd5e1; background-color: #f8fafc; }
+  .option-card:has(.form-check-input:checked) { border-color: #0d6efd; background-color: #f8faff; }
+  
+  .radio-card { transition: all 0.2s ease-in-out; border-color: #e2e8f0; border-width: 2px; }
+  .radio-card:hover { border-color: #cbd5e1; background-color: #f8fafc; }
+  .radio-card:has(.form-check-input:checked) { border-color: #0d6efd; background-color: #f8faff; box-shadow: 0 .125rem .25rem rgba(13,110,253,.075)!important; }
+  
+  /* Bootstrap 5 tooltip styling fix if needed */
+  .tooltip-inner { max-width: 250px; text-align: start; }
+</style>
+
+<form id="createTimetableForm" asp-action="Create" method="post" class="row g-3">
+  @Html.AntiForgeryToken()
+  <input type="hidden" name="LabSplitPlanJson" id="LabSplitPlanJson" />
+  <input type="hidden" name="IsLabSplitPlanAdopted" id="IsLabSplitPlanAdopted" value="false" />
+  <input type="hidden" name="LabSplitInputSignature" id="LabSplitInputSignature" />
+  
+  <!-- Left Column: Configuration -->
+  <div class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 d-none-empty"></div>
+
+    <!-- 1. Basic Information -->
+    <div class="card form-section mb-3">
+      <div class="card-body">
+        <div class="form-section-head">
+          <i class="bi bi-info-circle"></i>
+          <div><div class="fs-6 fw-semibold">1. @L.T("Basic Info")</div><div class="text-muted small">@L.T("Identify and scope the timetable.")</div></div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">@L.T("Semester") <span class="text-danger">*</span></label>
+            <select asp-for="SemesterId" asp-items="ViewBag.Semesters" class="form-select"><option value="">-- @L.T("Select Semester") --</option></select>
+            <span asp-validation-for="SemesterId" class="text-danger small"></span>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">@L.T("Program") <span class="text-danger">*</span></label>
+            <select asp-for="ProgramId" asp-items="ViewBag.Programs" class="form-select"><option value="">-- @L.T("Select Program") --</option></select>
+            <span asp-validation-for="ProgramId" class="text-danger small"></span>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">@L.T("Study Year / Level") <span class="text-danger">*</span></label>
+            <select asp-for="StudyYear" class="form-select" id="StudyYear" required disabled>
+              <option value="">-- @L.T("Select Year") --</option>
+            </select>
+            <span asp-validation-for="StudyYear" class="text-danger small"></span>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">@L.T("Name") <span class="text-danger">*</span></label>
+            <div class="input-group">
+                <input asp-for="Name" class="form-control" placeholder="@L.T("e.g. Fall 2026 -- CS Year 2")" />
+                <button type="button" class="btn btn-outline-secondary" id="btnGenerateName" title="@L.T("Auto-generate Name")">
+                    <i class="bi bi-magic"></i>
+                </button>
+            </div>
+            <span asp-validation-for="Name" class="text-danger small"></span>
+          </div>
+          <div class="col-12">
+            <label class="form-label">@L.T("Notes")</label>
+            <textarea asp-for="Notes" class="form-control" rows="2" placeholder="@L.T("Optional notes for this draft...")"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Study Scope -->
+    <div class="card form-section mb-3">
+      <div class="card-body">
+        <div class="form-section-head">
+          <i class="bi bi-diagram-3"></i>
+          <div><div class="fs-6 fw-semibold">2. @L.T("Study Scope")</div><div class="text-muted small">@L.T("Select the groups, days, and time slots to include.")</div></div>
+        </div>
+        
+        <!-- Student Groups -->
+        <div class="mb-4">
+            <label class="form-label fw-bold"><i class="bi bi-people"></i> @L.T("Student Groups") <span class="text-danger">*</span></label>
+            <div class="border rounded p-3 bg-light" style="max-height: 250px; overflow-y: auto;" id="groupsContainer">
+                <div class="text-center text-muted small py-3" id="groupsPlaceholder">
+                    @L.T("Select a Program and Semester to view available groups.")
+                </div>
+                <div id="groupsList" class="row g-2 d-none"></div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2 d-none" id="groupsActions">
+                <span class="small text-muted" id="groupsCount">0 @L.T("selected")</span>
+                <div>
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="btnSelectAllGroups">@L.T("Select All")</button> | 
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none text-danger p-0" id="btnClearGroups">@L.T("Clear")</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Study Days -->
+        <div class="mb-4">
+            <label class="form-label fw-bold"><i class="bi bi-calendar-week"></i> @L.T("Study Days") <span class="text-danger">*</span></label>
+            <div class="row g-2">
+              @{
+                var allDays = new[] { "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
+                var defaultDays = new[] { "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday" };
+              }
+              @foreach (var d in allDays) {
+                <div class="col-auto">
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input study-day-cb" type="checkbox" name="AllowedDays" value="@d" id="day_@d" @(defaultDays.Contains(d) ? "checked" : "") />
+                    <label class="form-check-label" for="day_@d">@d</label>
+                  </div>
+                </div>
+              }
+            </div>
+        </div>
+
+        <!-- Allowed Time Slots -->
+        <div>
+            <label class="form-label fw-bold"><i class="bi bi-clock"></i> @L.T("Allowed Time Slots") <span class="text-danger">*</span></label>
+            <div class="border rounded p-3 bg-light" id="timeSlotsContainer">
+                <div class="text-center text-muted small py-3" id="timeSlotsPlaceholder">
+                    <span class="spinner-border spinner-border-sm"></span> @L.T("Loading time slots...")
+                </div>
+                <div id="timeSlotsList" class="row g-2 d-none"></div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2 d-none" id="timeSlotsActions">
+                <span class="small text-muted" id="timeSlotsCount">0 @L.T("selected")</span>
+                <div>
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="btnSelectAllSlots">@L.T("Select All")</button> | 
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none text-danger p-0" id="btnClearSlots">@L.T("Clear")</button>
+                </div>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Scheduling Rules -->
+    <div class="card form-section mb-3">
+      <div class="card-body">
+        <div class="form-section-head">
+          <i class="bi bi-sliders"></i>
+          <div><div class="fs-6 fw-semibold">3. @L.T("Scheduling Rules")</div><div class="text-muted small">@L.T("Configure hard constraints for the scheduler.")</div></div>
+        </div>
+        <input type="hidden" asp-for="MaxHoursPerGroupPerDay" />
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="card option-card h-100 shadow-sm cursor-pointer" for="RespectInstructorAvailability">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Respect Instructor Availability")</div>
+                            <div class="form-check form-switch m-0">
+                                <input asp-for="RespectInstructorAvailability" class="form-check-input fs-5 m-0" type="checkbox" />
+                            </div>
+                        </div>
+                        <div class="text-muted small">@L.T("Only schedule sessions during time slots where the assigned instructor is available.")</div>
+                    </div>
+                </label>
+            </div>
+            <div class="col-md-4">
+                <label class="card option-card h-100 shadow-sm cursor-pointer" for="RespectRoomCapacity">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Respect Room Capacity")</div>
+                            <div class="form-check form-switch m-0">
+                                <input asp-for="RespectRoomCapacity" class="form-check-input fs-5 m-0" type="checkbox" />
+                            </div>
+                        </div>
+                        <div class="text-muted small">@L.T("Prefer rooms that can accommodate the expected number of students.")</div>
+                    </div>
+                </label>
+            </div>
+            <div class="col-md-4">
+                <label class="card option-card h-100 shadow-sm cursor-pointer" for="RespectRoomType">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Respect Room Type")</div>
+                            <div class="form-check form-switch m-0">
+                                <input asp-for="RespectRoomType" class="form-check-input fs-5 m-0" type="checkbox" />
+                            </div>
+                        </div>
+                        <div class="text-muted small">@L.T("Match the required room type such as lecture hall, lab, or studio.")</div>
+                    </div>
+                </label>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Advanced Options -->
+    <div class="card form-section mb-3">
+      <div class="card-header bg-white border-bottom-0 p-0">
+          <button class="btn btn-link text-decoration-none text-dark w-100 text-start p-3 d-flex justify-content-between align-items-center" type="button" data-bs-toggle="collapse" data-bs-target="#advancedOptionsCollapse" aria-expanded="false" aria-controls="advancedOptionsCollapse">
+              <div class="d-flex align-items-center gap-3">
+                  <div class="icon-circle bg-light text-secondary" style="width: 32px; height: 32px;"><i class="bi bi-gear"></i></div>
+                  <div><div class="fs-6 fw-semibold">4. @L.T("Advanced Options")</div><div class="text-muted small">@L.T("Soft constraints and optimizations.")</div></div>
+              </div>
+              <i class="bi bi-chevron-down"></i>
+          </button>
+      </div>
+      <div class="collapse border-top" id="advancedOptionsCollapse">
+          <div class="card-body bg-light bg-opacity-50">
+              <div class="row g-3">
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="AvoidSameCourseSameDay">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Avoid Same Course Same Day")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="AvoidSameCourseSameDay" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Try to avoid scheduling the same course more than once for the same group on the same day.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="BalanceSessionsAcrossWeek">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Balance Sessions Across Week")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="BalanceSessionsAcrossWeek" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Try to distribute sessions evenly across the selected study days.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="AvoidConsecutiveHeavySessions">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Avoid Consecutive Heavy Sessions")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="AvoidConsecutiveHeavySessions" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Reduce back-to-back demanding sessions for the same student group.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="PreferMorningSlots">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Prefer Morning Slots")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="PreferMorningSlots" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Give priority to earlier time slots when possible.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="AllowUnassignedInstructor">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Allow Unassigned Instructor (TBA)")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="AllowUnassignedInstructor" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Allow sessions to be scheduled even when no official instructor is assigned yet.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-md-6">
+                      <label class="card option-card h-100 cursor-pointer" for="AllowFallbackDepartmentInstructor">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold" style="font-size:0.9rem;">@L.T("Allow Fallback Department Instructor")</div>
+                                  <div class="form-check form-switch m-0"><input asp-for="AllowFallbackDepartmentInstructor" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Allow the scheduler to use a suitable instructor from the same department when needed.")</div>
+                          </div>
+                      </label>
+                  </div>
+                  <div class="col-12">
+                      <label class="card option-card h-100 cursor-pointer border-warning border-opacity-50" for="IncludeUnlinkedCoursesForAllProgramGroups">
+                          <div class="card-body p-3">
+                              <div class="d-flex justify-content-between align-items-start mb-1">
+                                  <div class="fw-semibold text-dark" style="font-size:0.9rem;">
+                                      @L.T("Include Unlinked Courses For All Groups")
+                                      <span class="badge bg-warning text-dark ms-2" style="font-size:0.7rem;"><i class="bi bi-exclamation-triangle"></i> @L.T("Warning")</span>
+                                  </div>
+                                  <div class="form-check form-switch m-0"><input asp-for="IncludeUnlinkedCoursesForAllProgramGroups" class="form-check-input m-0" type="checkbox" /></div>
+                              </div>
+                              <div class="text-muted small">@L.T("Include courses without direct group links and apply them to all program groups.")</div>
+                              <div class="text-warning small mt-1" style="font-size:0.75rem;"><i class="bi bi-info-circle"></i> @L.T("Use carefully. This may significantly increase required sessions.")</div>
+                          </div>
+                      </label>
+                  </div>
+              </div>
+          </div>
+      </div>
+    </div>
+
+    <!-- 5. Generation Behavior -->
+    <div class="card form-section mb-4 border-primary shadow-sm">
+      <div class="card-body">
+        <div class="form-section-head text-primary mb-3">
+          <i class="bi bi-play-circle"></i>
+          <div><div class="fs-6 fw-semibold">5. @L.T("Generation Behavior")</div><div class="text-muted small">@L.T("How the engine should interact with existing data.")</div></div>
+        </div>
+        
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="card radio-card h-100 cursor-pointer" for="gb_Missing">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="form-check m-0">
+                                <input type="radio" asp-for="GenerationBehavior" value="GenerateOnlyMissing" class="form-check-input fs-5 mt-1" id="gb_Missing" />
+                            </div>
+                            <div>
+                                <div class="fw-semibold d-flex align-items-center flex-wrap gap-2 mb-1" style="font-size:0.95rem;">
+                                    @L.T("Generate Only Missing")
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" style="font-size:0.7rem;">@L.T("Recommended")</span>
+                                </div>
+                                <div class="text-muted small">@L.T("Generate only missing sessions and keep all existing scheduled sessions unchanged.")</div>
+                            </div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="card radio-card h-100 cursor-pointer" for="gb_KeepManual">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="form-check m-0">
+                                <input type="radio" asp-for="GenerationBehavior" value="KeepManual" class="form-check-input fs-5 mt-1" id="gb_KeepManual" />
+                            </div>
+                            <div>
+                                <div class="fw-semibold mb-1" style="font-size:0.95rem;">@L.T("Keep Existing Manual Changes")</div>
+                                <div class="text-muted small">@L.T("Preserve manual edits while regenerating automated sessions.")</div>
+                            </div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="card radio-card h-100 cursor-pointer border-danger border-opacity-25" for="gb_RegenerateAll">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="form-check m-0">
+                                <input type="radio" asp-for="GenerationBehavior" value="RegenerateEverything" class="form-check-input fs-5 mt-1" id="gb_RegenerateAll" />
+                            </div>
+                            <div>
+                                <div class="fw-semibold text-danger d-flex align-items-center flex-wrap gap-2 mb-1" style="font-size:0.95rem;">
+                                    @L.T("Regenerate All")
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" style="font-size:0.7rem;"><i class="bi bi-exclamation-triangle"></i> @L.T("Warning")</span>
+                                </div>
+                                <div class="text-muted small">@L.T("Clear existing generated sessions and rebuild the timetable from scratch.")</div>
+                            </div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="card radio-card h-100 cursor-pointer border-info border-opacity-25" for="gb_DryRun">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="form-check m-0">
+                                <input type="radio" asp-for="GenerationBehavior" value="DryRun" class="form-check-input fs-5 mt-1" id="gb_DryRun" />
+                            </div>
+                            <div>
+                                <div class="fw-semibold text-info d-flex align-items-center flex-wrap gap-2 mb-1" style="font-size:0.95rem;">
+                                    @L.T("Validate Only / Dry Run")
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" style="font-size:0.7rem;">@L.T("Diagnostic")</span>
+                                </div>
+                                <div class="text-muted small">@L.T("Check feasibility and diagnostics without saving generated sessions.")</div>
+                            </div>
+                        </div>
+                    </div>
+                </label>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Readiness Check Rules Partial -->
+    <partial name="_ReadinessCheckRules" />
+
+  </div> <!-- End Left Column -->
+
+  <!-- Right Column: Summary & Readiness -->
+  <div class="col-lg-4">
+
+    <!-- 5.5 Lab Split Preview -->
+    <div class="card info-card mb-3 border-info" id="labSplitCard">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="fw-semibold text-info"><i class="bi bi-diagram-3-fill me-1"></i> @L.T("Lab Split Preview")</div>
+            <button type="button" class="btn btn-sm btn-outline-info" id="btnPreviewLabSplits">
+                <i class="bi bi-eye"></i> @L.T("Preview")
+            </button>
+        </div>
+          
+        <div class="alert alert-warning py-2 mb-2 mt-3 small" id="labSplitStateNotAdopted">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            @L.T("Lab split plan is not adopted yet. Generate and adopt the plan before final timetable generation.")
+        </div>
+        <div class="alert alert-info py-2 mb-2 mt-3 small d-none" id="labSplitStatePreviewGenerated">
+            <i class="bi bi-info-circle me-1"></i>
+            @L.T("Preview generated but not adopted. Click Adopt Lab Split Plan to confirm it.")
+        </div>
+        <div class="alert alert-success py-2 mb-2 mt-3 small d-none" id="labSplitStateAdopted">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            @L.T("Lab split plan adopted.")
+        </div>
+        <div class="alert alert-danger py-2 mb-2 mt-3 small d-none" id="labSplitStateOutdated">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            @L.T("Lab split plan is outdated. Please regenerate and adopt it again.")
+        </div>
+
+        <div class="text-muted small mt-2" id="labSplitCardDescription">
+            @L.T("Preview how large groups will be dynamically split into practical lab subgroups based on actual room capacities.")
+        </div>
+        <div id="labSplitSummaryCard" class="mt-3 p-2 bg-light border rounded d-none">
+            <div class="row g-2 small">
+                <div class="col-6">@L.T("Practical Courses"): <span id="summaryPracticalCourses" class="fw-bold"></span></div>
+                <div class="col-6">@L.T("Groups Split"): <span id="summaryGroupsSplit" class="fw-bold"></span></div>
+                <div class="col-6">@L.T("Total Subgroups"): <span id="summarySubgroups" class="fw-bold"></span></div>
+                <div class="col-6">@L.T("Wasted Seats"): <span id="summaryWastedSeats" class="fw-bold"></span></div>
+            </div>
+            <div class="text-muted mt-2" style="font-size: 0.75rem;"><i class="bi bi-clock me-1"></i> <span id="summaryTimestamp"></span></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 6. Readiness Check -->
+    <div class="card info-card mb-3" id="readinessCard">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="fw-semibold"><i class="bi bi-shield-check text-primary"></i> 6. @L.T("Readiness Check")</div>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnCheckReadiness"><i class="bi bi-arrow-repeat"></i> @L.T("Check")</button>
+        </div>
+        
+        <div id="readinessSummary" class="mb-3 d-none">
+          <div class="d-flex justify-content-between text-muted small mb-1">
+            <span>@L.T("Critical"): <strong id="rCritical" class="text-danger">0</strong></span>
+            <span>@L.T("Warnings"): <strong id="rWarning" class="text-warning">0</strong></span>
+            <span>@L.T("Ready"): <strong id="rReady" class="text-success">0</strong></span>
+          </div>
+          <div class="progress" style="height: 6px;">
+             <div class="progress-bar bg-danger" id="rBarCritical" style="width: 0%"></div>
+             <div class="progress-bar bg-warning" id="rBarWarning" style="width: 0%"></div>
+             <div class="progress-bar bg-success" id="rBarReady" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="readinessState" class="text-center p-4 text-muted small bg-light rounded">
+          <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+          @L.T("Configure your scope on the left, then click Check to verify data readiness.")
+        </div>
+
+        <div id="readinessResults" class="d-none mt-3" style="max-height: 350px; overflow-y: auto;">
+          <div class="list-group list-group-flush small" id="rItemsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Timetable Summary -->
+    <div class="card info-card mb-4 bg-light border-0">
+        <div class="card-body">
+            <div class="fw-semibold mb-3"><i class="bi bi-list-check"></i> 7. @L.T("Timetable Summary")</div>
+            <ul class="list-unstyled small mb-0 d-flex flex-column gap-2 text-muted" id="summaryList">
+                <li><strong>@L.T("Program"):</strong> <span id="sumProgram">--</span></li>
+                <li><strong>@L.T("Study Year"):</strong> <span id="sumYear">--</span></li>
+                <li><strong>@L.T("Groups"):</strong> <span id="sumGroups">0</span> @L.T("selected")</li>
+                <li><strong>@L.T("Study Days"):</strong> <span id="sumDays">6</span> @L.T("selected")</li>
+                <li><strong>@L.T("Time Slots"):</strong> <span id="sumSlots">0</span> @L.T("selected")</li>
+                <li><strong>@L.T("Behavior"):</strong> <span id="sumBehavior">@L.T("Generate Only Missing")</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Course Load Preview -->
+    <div class="card info-card mb-4 border-0 shadow-sm" id="courseLoadPreviewCard" style="display: none;">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="fw-semibold"><i class="bi bi-book"></i> @L.T("Courses to Schedule")</div>
+                <span id="clpStatusBadge" class="badge bg-secondary">@L.T("...")</span>
+            </div>
+            <div id="clpLoading" class="text-center text-muted small py-3" style="display: none;">
+                <div class="spinner-border spinner-border-sm me-1" role="status"></div> @L.T("Loading preview...")
+            </div>
+            <div id="clpEmpty" class="text-center text-muted small py-3" style="display: none;">
+                @L.T("No courses found for the selected scope.")
+            </div>
+            <div id="clpContent" style="display: none;">
+                <ul class="list-unstyled small mb-3 d-flex flex-column gap-1 text-muted">
+                    <li><strong>@L.T("Total Courses"):</strong> <span id="clpTotalCourses">0</span></li>
+                    <li><strong>@L.T("Expected Sessions"):</strong> <span id="clpTotalSessions">0</span></li>
+                    <li><strong>@L.T("Theory Sessions"):</strong> <span id="clpTheorySessions">0</span></li>
+                    <li><strong>@L.T("Practical Sessions"):</strong> <span id="clpPracticalSessions">0</span></li>
+                    <li><strong>@L.T("Lab Subgroups"):</strong> <span id="clpLabSubgroups">0</span></li>
+                </ul>
+                <button type="button" class="btn btn-sm btn-outline-primary w-100" data-bs-toggle="modal" data-bs-target="#coursePreviewModal">
+                    <i class="bi bi-arrows-angle-expand"></i> @L.T("View Full Preview")
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. Actions -->
+    <div class="card border-0 shadow-sm sticky-top" style="top: 1rem;">
+        <div class="card-body border-top bg-light rounded-bottom p-3">
+            <input type="hidden" asp-for="SetAsActiveDraft" id="SetAsActiveDraft" />
+            <input type="hidden" asp-for="CreateAndGenerate" id="CreateAndGenerate" />
+            
+            <div class="d-flex flex-column gap-3 p-2">
+                <button type="button" class="btn text-dark py-2 fw-bold rounded shadow-sm w-100" id="btnCreateGenerate" disabled style="background: linear-gradient(135deg, #ffcd39, #ffc107); border: none; font-size: 1.05rem;">
+                    <i class="bi bi-magic me-2"></i>@L.T("Create Timetable")
+                </button>
+                <button type="button" class="btn btn-outline-secondary py-2 fw-bold rounded shadow-sm w-100" id="btnSaveDraft" style="font-size: 1.05rem;">
+                    <i class="bi bi-save me-2"></i>@L.T("Save as Draft")
+                </button>
+                <a asp-action="Index" class="btn btn-light border text-muted py-2 fw-bold rounded shadow-sm w-100 text-center" style="font-size: 1.05rem;">
+                    <i class="bi bi-x-circle me-2"></i>@L.T("Cancel")
+                </a>
+            </div>
+        </div>
+    </div>
+
+  </div> <!-- End Right Column -->
+</form>
+
+<!-- Lab Split Preview Modal -->
+<div class="modal fade" id="labSplitPreviewModal" tabindex="-1" aria-labelledby="labSplitPreviewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white d-flex align-items-center">
+        <h5 class="modal-title mb-0" id="labSplitPreviewModalLabel"><i class="bi bi-diagram-3-fill me-2"></i> @L.T("Lab Split Preview")</h5>
+        <div class="ms-auto me-3" id="labSplitPreviewHeaderActions"></div>
+        <button type="button" class="btn-close btn-close-white m-0" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body bg-light" id="labSplitPreviewContent">
+          <div class="text-center py-5">
+              <div class="spinner-border text-info" role="status">
+                  <span class="visually-hidden">@L.T("Loading...")</span>
+              </div>
+              <div class="mt-2 text-muted">@L.T("Analyzing capacities and calculating subgroup splits...")</div>
+          </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L.T("Close")</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full Course Preview Modal -->
+<div class="modal fade" id="coursePreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-light border-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-book"></i> @L.T("Full Course Preview")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="alert alert-danger mx-3 mt-3 d-none" id="coursePreviewMissingWarning">
+                    <strong><i class="bi bi-exclamation-triangle-fill"></i> @L.T("Missing Scoped Courses Detected:")</strong>
+                    <ul id="coursePreviewMissingList" class="mb-0 mt-1"></ul>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0 align-middle" id="coursePreviewTable">
+                        <thead class="table-light sticky-top shadow-sm">
+                            <tr>
+                                <th>@L.T("Code")</th>
+                                <th>@L.T("Course")</th>
+                                <th>@L.T("Type")</th>
+                                <th>@L.T("Hours") (L/T/P)</th>
+                                <th>@L.T("Sessions")</th>
+                                <th>@L.T("Groups")</th>
+                                <th>@L.T("Instructors")</th>
+                                <th>@L.T("Status")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coursePreviewTableBody">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Scope Debug Trace Section -->
+                <div class="bg-light border-top p-3 mt-4">
+                    <h6 class="fw-bold text-muted mb-3"><i class="bi bi-bug"></i> @L.T("Course Scope Debug Trace")</h6>
+                    <div class="small mb-2 p-2 bg-white border rounded" id="coursePreviewDebugParams">
+                        <!-- Populated via JS -->
+                    </div>
+                    <div class="table-responsive bg-white border rounded">
+                        <table class="table table-sm table-bordered mb-0" id="coursePreviewTraceTable" style="font-size: 0.85rem;">
+                            <thead class="table-secondary">
+                                <tr>
+                                    <th>@L.T("Code")</th>
+                                    <th>@L.T("Name")</th>
+                                    <th>@L.T("Included")</th>
+                                    <th>@L.T("Source")</th>
+                                    <th>Matches (Prog/Yr/Sem/Active)</th>
+                                    <th>Groups (Eff/Total)</th>
+                                    <th>Reason / Warnings</th>
+                                </tr>
+                            </thead>
+                            <tbody id="coursePreviewTraceBody">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    // Elements
+    const semSelect = document.getElementById('SemesterId');
+    const progSelect = document.getElementById('ProgramId');
+    const yearSelect = document.getElementById('StudyYear');
+    const nameInput = document.getElementById('Name');
+    const btnGenName = document.getElementById('btnGenerateName');
+    
+    const groupsContainer = document.getElementById('groupsList');
+    const groupsPlaceholder = document.getElementById('groupsPlaceholder');
+    const groupsActions = document.getElementById('groupsActions');
+    const groupsCount = document.getElementById('groupsCount');
+    
+    const slotsContainer = document.getElementById('timeSlotsList');
+    const slotsPlaceholder = document.getElementById('timeSlotsPlaceholder');
+    const slotsActions = document.getElementById('timeSlotsActions');
+    const slotsCount = document.getElementById('timeSlotsCount');
+    
+    const behaviorRadios = document.querySelectorAll('input[name="GenerationBehavior"]');
+    
+    // Summary
+    const sumProgram = document.getElementById('sumProgram');
+    const sumYear = document.getElementById('sumYear');
+    const sumGroups = document.getElementById('sumGroups');
+    const sumDays = document.getElementById('sumDays');
+    const sumSlots = document.getElementById('sumSlots');
+    const sumBehavior = document.getElementById('sumBehavior');
+
+    // Readiness elements
+    const btnCheck = document.getElementById('btnCheckReadiness');
+    const btnDraft = document.getElementById('btnSaveDraft');
+    const btnGenerate = document.getElementById('btnCreateGenerate');
+    const form = document.getElementById('createTimetableForm');
+    const rState = document.getElementById('readinessState');
+    const rSummary = document.getElementById('readinessSummary');
+    const rResults = document.getElementById('readinessResults');
+    const rList = document.getElementById('rItemsList');
+
+    let currentCheckValid = false;
+    let labSplitState = "Not Generated";
+
+    function updateLabSplitUIState() {
+        document.getElementById('labSplitStateNotAdopted')?.classList.add('d-none');
+        document.getElementById('labSplitStatePreviewGenerated')?.classList.add('d-none');
+        document.getElementById('labSplitStateAdopted')?.classList.add('d-none');
+        document.getElementById('labSplitStateOutdated')?.classList.add('d-none');
+        
+        if (labSplitState === "Not Generated") {
+            document.getElementById('labSplitStateNotAdopted')?.classList.remove('d-none');
+        } else if (labSplitState === "Preview Generated") {
+            document.getElementById('labSplitStatePreviewGenerated')?.classList.remove('d-none');
+        } else if (labSplitState === "Adopted") {
+            document.getElementById('labSplitStateAdopted')?.classList.remove('d-none');
+        } else if (labSplitState === "Outdated") {
+            document.getElementById('labSplitStateOutdated')?.classList.remove('d-none');
+        }
+    }
+    
+    // Call it initially
+    updateLabSplitUIState();
+
+    // --- Data Fetching ---
+
+    async function loadTimeSlots() {
+        try {
+            const res = await fetch('@Url.Action("GetTimeSlots", "Timetables")');
+            const slots = await res.json();
+            slotsPlaceholder.classList.add('d-none');
+            slotsContainer.classList.remove('d-none');
+            slotsActions.classList.remove('d-none');
+            
+            let html = '';
+            slots.forEach(s => {
+                html += `
+                <div class="col-md-6">
+                    <div class="form-check form-switch bg-white border rounded p-2 ps-5">
+                        <input class="form-check-input ms-n4 slot-cb" type="checkbox" name="AllowedTimeSlotIds" value="${s.id}" id="slot_${s.id}" checked>
+                        <label class="form-check-label d-block text-truncate" for="slot_${s.id}">
+                            <div class="fw-semibold small">${s.name}</div>
+                            <div class="text-muted" style="font-size:0.75rem">${s.time}</div>
+                        </label>
+                    </div>
+                </div>`;
+            });
+            slotsContainer.innerHTML = html;
+            updateSummary();
+            
+            // attach listeners
+            document.querySelectorAll('.slot-cb').forEach(cb => cb.addEventListener('change', () => { updateSummary(); markStale(); }));
+        } catch (e) {
+            slotsPlaceholder.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle"></i> @L.T("Failed to load time slots.")</span>`;
+        }
+    }
+
+    async function loadStudyYears() {
+        const progId = progSelect.value;
+        yearSelect.innerHTML = `<option value="">-- @L.T("Select Year") --</option>`;
+        if (!progId) {
+            yearSelect.disabled = true;
+            return;
+        }
+        
+        try {
+            const res = await fetch(`@Url.Action("GetStudyYears", "Timetables")?programId=${progId}`);
+            const years = await res.json();
+            years.forEach(y => {
+                yearSelect.innerHTML += `<option value="${y.value}">${y.text}</option>`;
+            });
+            yearSelect.disabled = false;
+        } catch (e) { console.error(e); }
+    }
+
+    async function loadGroups() {
+        const semId = semSelect.value;
+        const progId = progSelect.value;
+        const year = yearSelect.value;
+        
+        if (!semId || !progId) {
+            groupsContainer.classList.add('d-none');
+            groupsActions.classList.add('d-none');
+            groupsPlaceholder.classList.remove('d-none');
+            groupsPlaceholder.innerHTML = `@L.T("Select a Program and Semester to view available groups.")`;
+            return;
+        }
+
+        groupsPlaceholder.innerHTML = `<span class="spinner-border spinner-border-sm"></span> @L.T("Loading groups...")`;
+        groupsPlaceholder.classList.remove('d-none');
+        groupsContainer.classList.add('d-none');
+        groupsActions.classList.add('d-none');
+
+        try {
+            const url = `@Url.Action("GetGroups", "Timetables")?programId=${progId}&semesterId=${semId}` + (year ? `&studyYear=${year}` : '');
+            const res = await fetch(url);
+            const groups = await res.json();
+            
+            if (groups.length === 0) {
+                groupsPlaceholder.innerHTML = `<i class="bi bi-info-circle text-warning"></i> @L.T("No active student groups found for this selection.")`;
+                return;
+            }
+
+            groupsPlaceholder.classList.add('d-none');
+            groupsContainer.classList.remove('d-none');
+            groupsActions.classList.remove('d-none');
+            
+            let html = '';
+            groups.forEach(g => {
+                html += `
+                <div class="col-md-6">
+                    <div class="form-check form-switch bg-white border rounded p-2 ps-5">
+                        <input class="form-check-input ms-n4 group-cb" type="checkbox" name="SelectedGroupIds" value="${g.id}" id="group_${g.id}" checked>
+                        <label class="form-check-label d-block text-truncate" for="group_${g.id}">
+                            <div class="fw-semibold small">${g.name} (@L.T("Sec") ${g.section})</div>
+                            <div class="text-muted" style="font-size:0.75rem">@L.T("Year") ${g.year} | ${g.studentsCount} @L.T("Students")</div>
+                        </label>
+                    </div>
+                </div>`;
+            });
+            groupsContainer.innerHTML = html;
+            updateSummary();
+            
+            // attach listeners
+            document.querySelectorAll('.group-cb').forEach(cb => cb.addEventListener('change', () => { updateSummary(); markStale(); }));
+        } catch (e) {
+            groupsPlaceholder.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle"></i> @L.T("Failed to load groups.")</span>`;
+        }
+    }
+
+    // --- Event Listeners ---
+
+    progSelect.addEventListener('change', async () => {
+        await loadStudyYears();
+        await loadGroups();
+        updateSummary();
+        markStale();
+    });
+    
+    semSelect.addEventListener('change', async () => {
+        await loadGroups();
+        updateSummary();
+        markStale();
+    });
+
+    yearSelect.addEventListener('change', async () => {
+        await loadGroups();
+        updateSummary();
+        markStale();
+    });
+
+    document.querySelectorAll('.study-day-cb').forEach(cb => cb.addEventListener('change', () => { updateSummary(); markStale(); }));
+
+    // Generate Name
+    btnGenName.addEventListener('click', () => {
+        const progText = progSelect.options[progSelect.selectedIndex]?.text || '';
+        const semText = semSelect.options[semSelect.selectedIndex]?.text || '';
+        const yearText = yearSelect.value ? `@L.T("Year") ${yearSelect.value}` : ``;
+        
+        if (!progSelect.value || !semSelect.value) {
+            alert(`@L.T("Please select Semester and Program first.")`);
+            return;
+        }
+        
+        // Try to get acronym if possible
+        const acronymMatch = progText.match(/\b([A-Z])/g);
+        let prefix = acronymMatch ? acronymMatch.join('') : progText;
+        if(prefix.length > 5) prefix = progText.split(' ')[0];
+
+        nameInput.value = `${prefix} - ${yearText} - ${semText}`;
+    });
+
+    // Select/Clear All
+    document.getElementById('btnSelectAllGroups').addEventListener('click', () => {
+        document.querySelectorAll('.group-cb').forEach(cb => cb.checked = true);
+        updateSummary(); markStale();
+    });
+    document.getElementById('btnClearGroups').addEventListener('click', () => {
+        document.querySelectorAll('.group-cb').forEach(cb => cb.checked = false);
+        updateSummary(); markStale();
+    });
+    document.getElementById('btnSelectAllSlots').addEventListener('click', () => {
+        document.querySelectorAll('.slot-cb').forEach(cb => cb.checked = true);
+        updateSummary(); markStale();
+    });
+    document.getElementById('btnClearSlots').addEventListener('click', () => {
+        document.querySelectorAll('.slot-cb').forEach(cb => cb.checked = false);
+        updateSummary(); markStale();
+    });
+
+    // Behavior descriptions
+    behaviorRadios.forEach(radio => {
+        radio.addEventListener('change', () => {
+            updateSummary();
+            markStale();
+        });
+    });
+
+    // Readiness Check Rules toggles
+    document.querySelectorAll('#readinessCheckRulesCard .form-check-input').forEach(chk => {
+        chk.addEventListener('change', markStale);
+    });
+
+    // --- Summary Logic ---
+
+    function updateSummary() {
+        sumProgram.textContent = progSelect.options[progSelect.selectedIndex]?.text || '--';
+        sumYear.textContent = yearSelect.value ? `@L.T("Year") ${yearSelect.value}` : '--';
+        
+        const gCount = document.querySelectorAll('.group-cb:checked').length;
+        sumGroups.textContent = gCount;
+        groupsCount.textContent = `${gCount} @L.T("selected")`;
+        
+        const dCount = document.querySelectorAll('.study-day-cb:checked').length;
+        sumDays.textContent = dCount;
+        
+        const sCount = document.querySelectorAll('.slot-cb:checked').length;
+        sumSlots.textContent = sCount;
+        slotsCount.textContent = `${sCount} @L.T("selected")`;
+        
+        const selectedBehavior = document.querySelector('input[name="GenerationBehavior"]:checked');
+        if(selectedBehavior) {
+            if(selectedBehavior.value === 'GenerateOnlyMissing') sumBehavior.textContent = '@L.T("Generate Only Missing")';
+            else if(selectedBehavior.value === 'KeepManual') sumBehavior.textContent = '@L.T("Keep Existing Manual Changes")';
+            else if(selectedBehavior.value === 'RegenerateEverything') sumBehavior.textContent = '@L.T("Regenerate All")';
+            else if(selectedBehavior.value === 'DryRun') sumBehavior.textContent = '@L.T("Validate Only / Dry Run")';
+        } else {
+            sumBehavior.textContent = '--';
+        }
+
+        // Load Course Load Preview dynamically
+        loadCourseLoadPreview();
+    }
+
+    let clpTimeout = null;
+    function loadCourseLoadPreview() {
+        clearTimeout(clpTimeout);
+        clpTimeout = setTimeout(async () => {
+            const progId = progSelect.value;
+            const semId = semSelect.value;
+            const yearId = yearSelect.value;
+            const groupIds = Array.from(document.querySelectorAll('.group-cb:checked')).map(cb => cb.value).join(',');
+
+            const card = document.getElementById('courseLoadPreviewCard');
+            const loading = document.getElementById('clpLoading');
+            const empty = document.getElementById('clpEmpty');
+            const content = document.getElementById('clpContent');
+            const badge = document.getElementById('clpStatusBadge');
+
+            if (!progId || !semId || !yearId) {
+                card.style.display = 'none';
+                return;
+            }
+
+            card.style.display = 'block';
+            loading.style.display = 'block';
+            empty.style.display = 'none';
+            content.style.display = 'none';
+            badge.textContent = '...';
+            badge.className = 'badge bg-secondary';
+
+            try {
+                const res = await fetch(`@Url.Action("GetCourseLoadPreview", "Timetables")?programId=${progId}&semesterId=${semId}&studyYear=${yearId}&selectedGroupIds=${groupIds}`);
+                const data = await res.json();
+
+                loading.style.display = 'none';
+
+                if (!data || data.totalCourses === 0) {
+                    empty.style.display = 'block';
+                    badge.textContent = '0';
+                } else {
+                    content.style.display = 'block';
+                    document.getElementById('clpTotalCourses').textContent = data.totalCourses;
+                    document.getElementById('clpTotalSessions').textContent = data.totalExpectedSessions;
+                    document.getElementById('clpTheorySessions').textContent = data.theorySessions;
+                    document.getElementById('clpPracticalSessions').textContent = data.practicalSessions;
+                    document.getElementById('clpLabSubgroups').textContent = data.expectedLabSubgroups;
+
+                    // Check if any warnings exist across all courses
+                    const hasWarnings = data.courses.some(c => c.status === 'Warning');
+                    badge.textContent = hasWarnings ? '@L.T("Warnings Detected")' : '@L.T("Ready")';
+                    badge.className = hasWarnings ? 'badge bg-warning text-dark' : 'badge bg-success';
+
+                    // Populate Modal Table
+                    const tbody = document.getElementById('coursePreviewTableBody');
+                    tbody.innerHTML = '';
+                    data.courses.forEach(c => {
+                        let rowClass = c.status === 'Warning' ? 'table-warning' : '';
+                        
+                        let typeHtml = '';
+                        if (c.type === 'Theory') {
+                            typeHtml = '<span class="badge bg-primary">@L.T("Theory")</span>';
+                        } else if (c.type === 'Practical') {
+                            typeHtml = '<span class="badge bg-success">@L.T("Practical")</span>';
+                        } else {
+                            typeHtml = '<span class="badge bg-primary">@L.T("Theory")</span> <span class="badge bg-success">@L.T("Practical")</span>';
+                        }
+
+                        let warningsHtml = c.warnings && c.warnings.length > 0 
+                            ? `<div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle"></i> ${c.warnings.join('<br>')}</div>` 
+                            : '';
+
+                        let tr = `<tr class="${rowClass}">
+                            <td class="fw-bold">${c.code}</td>
+                            <td>
+                                <div>${c.nameEn}</div>
+                                <div class="small text-muted">${c.nameAr}</div>
+                            </td>
+                            <td>${typeHtml}</td>
+                            <td>${c.hours}</td>
+                            <td>
+                                <div class="small"><strong>@L.T("TH:")</strong> ${c.expectedTheorySessions}</div>
+                                <div class="small"><strong>@L.T("PR:")</strong> ${c.expectedPracticalSessions}</div>
+                            </td>
+                            <td>${c.linkedGroupsCount}</td>
+                            <td>
+                                <div class="small"><strong>@L.T("TH:")</strong> ${c.theoryInstructorsCount}</div>
+                                <div class="small"><strong>@L.T("PR:")</strong> ${c.practicalInstructorsCount}</div>
+                            </td>
+                            <td>
+                                <span class="badge ${c.status === 'Warning' ? 'bg-warning text-dark' : 'bg-success'}">${c.status}</span>
+                                ${warningsHtml}
+                            </td>
+                        </tr>`;
+                        tbody.innerHTML += tr;
+                    });
+
+                    // Populate Debug Trace
+                    if (data.scopeTrace) {
+                        const traceParams = document.getElementById('coursePreviewDebugParams');
+                        traceParams.innerHTML = `<strong>@L.T("Request Params:")</strong> ProgramId: ${data.requestProgramId} | StudyYear: ${data.requestStudyYear} | SemesterId: ${data.requestSemesterId} | SelectedGroupIds: [${(data.requestSelectedGroupIds || []).join(', ')}]`;
+
+                        const traceBody = document.getElementById('coursePreviewTraceBody');
+                        traceBody.innerHTML = '';
+                        
+                        let missingCourses = [];
+
+                        data.scopeTrace.forEach(t => {
+                            let matchStr = `Prog: ${t.programMatch ? 'Yes' : 'No'} | Yr: ${t.yearMatch ? 'Yes' : 'No'} | Sem: ${t.semesterMatch ? 'Yes' : 'No'} | Act: ${t.active ? 'Yes' : 'No'}`;
+                            let includedHtml = t.included 
+                                ? '<span class="badge bg-success">@L.T("Yes")</span>' 
+                                : '<span class="badge bg-danger">@L.T("No")</span>';
+                            
+                            let reasonHtml = `<div>${t.reason}</div>`;
+                            if (t.warnings && t.warnings.length > 0) {
+                                reasonHtml += `<div class="text-warning mt-1">${t.warnings.join('<br>')}</div>`;
+                            }
+
+                            // If it matches P/Y/S but is excluded, it's a critical missing course
+                            if (!t.included && t.programMatch && t.yearMatch && t.semesterMatch) {
+                                missingCourses.push(`<strong>${t.courseCode}</strong> - ${t.courseName} <br><span class="text-muted small">Reason: ${t.reason}</span>`);
+                            }
+
+                            let rowClass = !t.included ? 'table-secondary text-muted' : '';
+
+                            traceBody.innerHTML += `
+                                <tr class="${rowClass}">
+                                    <td>${t.courseCode}</td>
+                                    <td>${t.courseName}</td>
+                                    <td>${includedHtml}</td>
+                                    <td>${t.source}</td>
+                                    <td>${matchStr}</td>
+                                    <td>${t.effectiveGroupCount}</td>
+                                    <td>${reasonHtml}</td>
+                                </tr>
+                            `;
+                        });
+
+                        const missingAlert = document.getElementById('coursePreviewMissingWarning');
+                        const missingList = document.getElementById('coursePreviewMissingList');
+                        if (missingCourses.length > 0) {
+                            missingList.innerHTML = missingCourses.map(m => `<li>${m}</li>`).join('');
+                            missingAlert.classList.remove('d-none');
+                        } else {
+                            missingAlert.classList.add('d-none');
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to load preview", e);
+                loading.style.display = 'none';
+                empty.style.display = 'block';
+                empty.innerHTML = `<span class="text-danger">@L.T("Failed to load preview")</span>`;
+            }
+        }, 500);
+    }
+
+    function markStale() {
+        currentCheckValid = false;
+        btnGenerate.disabled = true;
+        rState.innerHTML = `<i class="bi bi-arrow-clockwise fs-4 d-block mb-2 text-warning"></i><span class="text-warning">@L.T("Readiness check needs to be refreshed.")</span>`;
+        rState.classList.remove('d-none');
+        rResults.classList.add('d-none');
+        rSummary.classList.add('d-none');
+    }
+
+    // --- Check Readiness Logic ---
+
+    const btnPreviewLabSplits = document.getElementById('btnPreviewLabSplits');
+    btnPreviewLabSplits.addEventListener('click', async function() {
+        if (!yearSelect.value) {
+            alert('@Html.Raw(L.T("Please select a Study Year before previewing lab splits.").Replace("'", "\\'"))');
+            return;
+        }
+
+        const formData = new FormData(form);
+        
+        // Show modal and loading state
+        const modalEl = document.getElementById('labSplitPreviewModal');
+        const contentEl = document.getElementById('labSplitPreviewContent');
+        const modal = new bootstrap.Modal(modalEl);
+        
+        contentEl.innerHTML = `
+          <div class="text-center py-5">
+              <div class="spinner-border text-info" role="status">
+                  <span class="visually-hidden">@L.T("Loading...")</span>
+              </div>
+              <div class="mt-2 text-muted">@L.T("Analyzing capacities and calculating subgroup splits...")</div>
+          </div>
+        `;
+        modal.show();
+
+        try {
+            const res = await fetch('@Url.Action("PreviewLabSplits", "Timetables")', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'RequestVerificationToken': formData.get('__RequestVerificationToken')
+                }
+            });
+            
+            if(res.ok) {
+                contentEl.innerHTML = await res.text();
+                
+                // Initialize Popovers and Tooltips since innerHTML doesn't execute embedded scripts
+                const popoverTriggerList = [].slice.call(contentEl.querySelectorAll('[data-bs-toggle="popover"]'));
+                popoverTriggerList.map(function (popoverTriggerEl) {
+                  return new bootstrap.Popover(popoverTriggerEl);
+                });
+                const tooltipTriggerList = [].slice.call(contentEl.querySelectorAll('[data-bs-toggle="tooltip"]'));
+                tooltipTriggerList.map(function (tooltipTriggerEl) {
+                  return new bootstrap.Tooltip(tooltipTriggerEl);
+                });
+                
+                // Move Adopt Button to Header
+                const adoptBtn = contentEl.querySelector('#btnAdoptLabSplitPlan');
+                const headerActions = document.getElementById('labSplitPreviewHeaderActions');
+                headerActions.innerHTML = '';
+                if (adoptBtn) {
+                    adoptBtn.className = 'btn btn-success text-white fw-bold rounded-pill px-4 shadow-sm';
+                    adoptBtn.style.background = 'linear-gradient(135deg, #198754, #146c43)';
+                    adoptBtn.style.border = 'none';
+                    headerActions.appendChild(adoptBtn);
+                }
+                
+                if (labSplitState === "Not Generated" || labSplitState === "Outdated") {
+                    labSplitState = "Preview Generated";
+                    updateLabSplitUIState();
+                }
+            } else {
+                contentEl.innerHTML = `<div class="alert alert-danger">Error analyzing lab splits. Please check server logs.</div>`;
+            }
+        } catch (err) {
+            contentEl.innerHTML = `<div class="alert alert-danger">Network error: ${err.message}</div>`;
+        }
+    });
+
+    btnCheck.addEventListener('click', async function() {
+        if (!yearSelect.value) {
+            alert('@Html.Raw(L.T("Please select a Study Year before checking readiness.").Replace("'", "\\'"))');
+            return;
+        }
+        
+        btnCheck.disabled = true;
+        btnCheck.innerHTML = `<span class="spinner-border spinner-border-sm"></span> @L.T("Checking...")`;
+        rState.classList.remove('d-none');
+        rState.innerHTML = `<span class="spinner-border spinner-border-sm d-block mx-auto mb-2 text-primary"></span><span class="text-muted">@L.T("Analyzing data...")</span>`;
+        rResults.classList.add('d-none');
+        rSummary.classList.add('d-none');
+
+        const formData = new FormData(form);
+        const reqData = {
+            SemesterId: parseInt(formData.get('SemesterId')) || 0,
+            ProgramId: parseInt(formData.get('ProgramId')) || 0,
+            StudyYear: parseInt(formData.get('StudyYear')) || null,
+            AllowedDays: formData.getAll('AllowedDays'),
+            SelectedGroupIds: formData.getAll('SelectedGroupIds').map(id => parseInt(id)),
+            AllowedTimeSlotIds: formData.getAll('AllowedTimeSlotIds').map(id => parseInt(id)),
+            AllowUnassignedInstructor: document.getElementById('AllowUnassignedInstructor')?.checked || false,
+            RespectInstructorAvailability: document.getElementById('RespectInstructorAvailability')?.checked ?? true,
+            IncludeUnlinkedCoursesForAllProgramGroups: document.getElementById('IncludeUnlinkedCoursesForAllProgramGroups')?.checked || false,
+            CheckCoursesWithoutLinkedGroups: document.getElementById('chkCoursesWithoutLinkedGroups')?.checked ?? true,
+            CheckCoursesWithoutInstructor: document.getElementById('chkCoursesWithoutInstructor')?.checked ?? true,
+            CheckZeroRequiredSessions: document.getElementById('chkZeroRequiredSessions')?.checked ?? true,
+            CheckRoomTypeCompatibility: document.getElementById('chkRoomTypeCompatibility')?.checked ?? true,
+            CheckGroupCapacityAgainstRooms: document.getElementById('chkGroupCapacityAgainstRooms')?.checked ?? true,
+            CheckEnoughAvailableSlots: document.getElementById('chkEnoughAvailableSlots')?.checked ?? true,
+            CheckInstructorAvailabilityConfigured: document.getElementById('chkInstructorAvailabilityConfigured')?.checked ?? true,
+            CheckTooFewSuitableRooms: document.getElementById('chkTooFewSuitableRooms')?.checked ?? true,
+            CheckStrictMaxHoursPerDay: document.getElementById('chkStrictMaxHoursPerDay')?.checked ?? true,
+            CheckLegacyFallbackPlanItems: document.getElementById('chkLegacyFallbackPlanItems')?.checked ?? true
+        };
+
+        try {
+            const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+            const token = tokenElement ? tokenElement.value : '';
+
+            console.log("LabSplitPlanJson before readiness:", document.getElementById('LabSplitPlanJson')?.value);
+
+            const res = await fetch('@Url.Action("CheckReadiness", "Timetables")', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(reqData)
+            });
+
+            if (!res.ok) {
+                const errorText = await res.text();
+                console.error("Readiness error", res.status, errorText);
+                let errorMsg = `Server error ${res.status}`;
+                if (res.status === 400) errorMsg = "Invalid readiness request (400).";
+                else if (res.status === 403) errorMsg = "Anti-forgery token failed (403).";
+                else if (res.status === 500) {
+                    try {
+                        const jsonErr = JSON.parse(errorText);
+                        if(jsonErr.message) errorMsg = jsonErr.message;
+                        else if (jsonErr.title) errorMsg = jsonErr.title;
+                    } catch(e) {}
+                }
+                throw new Error(errorMsg);
+            }
+            const data = await res.json();
+
+            // Update Summary
+            document.getElementById('rCritical').textContent = data.criticalCount;
+            document.getElementById('rWarning').textContent = data.warningCount;
+            document.getElementById('rReady').textContent = data.readyCount;
+            
+            const total = data.criticalCount + data.warningCount + data.readyCount || 1;
+            document.getElementById('rBarCritical').style.width = (data.criticalCount / total * 100) + '%';
+            document.getElementById('rBarWarning').style.width = (data.warningCount / total * 100) + '%';
+            document.getElementById('rBarReady').style.width = (data.readyCount / total * 100) + '%';
+            
+            // Set up accordion event listeners after render
+            setTimeout(() => {
+                const accordionEls = document.querySelectorAll('#readinessAccordion .accordion-collapse');
+                accordionEls.forEach(el => {
+                    el.addEventListener('show.bs.collapse', function (e) {
+                        const badge = e.target.parentElement.querySelector('.details-btn-badge');
+                        if (badge) badge.textContent = badge.getAttribute('data-collapse-text');
+                    });
+                    el.addEventListener('hide.bs.collapse', function (e) {
+                        const badge = e.target.parentElement.querySelector('.details-btn-badge');
+                        if (badge) badge.textContent = badge.getAttribute('data-expand-text');
+                    });
+                });
+            }, 100);
+            // Build List
+            rList.innerHTML = '<div class="accordion" id="readinessAccordion">';
+            data.items.forEach((item, idx) => {
+                let icon = '', color = '', bgIcon = '';
+                if (item.level === 'Critical') { icon = 'bi-x-circle-fill'; color = 'text-danger'; bgIcon = 'bg-danger bg-opacity-10'; }
+                else if (item.level === 'Warning') { icon = 'bi-exclamation-triangle-fill'; color = 'text-warning'; bgIcon = 'bg-warning bg-opacity-10'; }
+                else { icon = 'bi-check-circle-fill'; color = 'text-success'; bgIcon = 'bg-success bg-opacity-10'; }
+
+                let actionHtml = '';
+                if (item.actionUrl) {
+                    actionHtml = `<div class="mt-3"><a href="${item.actionUrl}" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold"><i class="bi bi-wrench-adjustable"></i> ${item.actionText || 'Fix Issue'}</a></div>`;
+                } else if (item.actionText) {
+                    actionHtml = `<div class="mt-3 fw-semibold text-muted bg-white p-2 rounded border"><i class="bi bi-info-circle text-info"></i> ${item.actionText}</div>`;
+                }
+
+                const hasDetails = item.courseCode || item.instructorName || item.roomName || (item.details && Object.keys(item.details).length > 0) || (item.detailItems && item.detailItems.length > 0) || (item.selectedGroups && item.selectedGroups.length > 0);
+                
+                if (hasDetails) {
+                    let badgesHtml = '';
+                    if (item.programName) badgesHtml += `<span class="badge bg-secondary me-1 fw-normal mb-1"><i class="bi bi-journal-bookmark"></i> ${item.programName}</span>`;
+                    if (item.studyYear) badgesHtml += `<span class="badge bg-secondary me-1 fw-normal mb-1"><i class="bi bi-calendar"></i> @L.T("Year") ${item.studyYear}</span>`;
+                    if (item.semesterName) badgesHtml += `<span class="badge bg-secondary me-1 fw-normal mb-1"><i class="bi bi-clock"></i> ${item.semesterName}</span>`;
+                    if (item.planSource) {
+                        let sourceColor = item.planSource.includes('Fallback') ? 'bg-warning text-dark' : 'bg-info text-dark';
+                        badgesHtml += `<span class="badge ${sourceColor} me-1 fw-normal mb-1"><i class="bi bi-diagram-2"></i> ${item.planSource}</span>`;
+                    }
+                    if (item.instructorName) badgesHtml += `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 me-1 fw-normal mb-1"><i class="bi bi-person-workspace"></i> ${item.instructorName}</span>`;
+                    if (item.roomName) badgesHtml += `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 me-1 fw-normal mb-1"><i class="bi bi-door-open"></i> ${item.roomName}</span>`;
+                    if (item.roomCapacity) badgesHtml += `<span class="badge bg-secondary me-1 fw-normal mb-1"><i class="bi bi-people"></i> @L.T("Capacity"): ${item.roomCapacity}</span>`;
+
+                    let detailsDictHtml = '';
+                    if (item.details && Object.keys(item.details).length > 0) {
+                        detailsDictHtml = '<div class="mt-3"><ul class="list-group list-group-flush border rounded small">';
+                        for (const [key, val] of Object.entries(item.details)) {
+                            detailsDictHtml += `<li class="list-group-item d-flex justify-content-between align-items-center py-1 px-2 border-0 border-bottom bg-transparent"><span class="text-muted">${key}</span> <span class="fw-semibold text-dark">${val}</span></li>`;
+                        }
+                        detailsDictHtml += '</ul></div>';
+                    }
+
+                    let listsHtml = '';
+                    if (item.detailItems && item.detailItems.length > 0) {
+                        const itemsToShow = item.detailItems.slice(0, 6);
+                        const hasMore = item.detailItems.length > 6;
+                        listsHtml += `<div class="mt-3 small fw-semibold text-muted mb-1 text-uppercase" style="font-size:11px;letter-spacing:0.5px;">Details (${item.detailItems.length})</div><ul class="mb-0 ps-3 small text-dark">`;
+                        itemsToShow.forEach(di => listsHtml += `<li>${di}</li>`);
+                        if (hasMore) listsHtml += `<li class="text-muted mt-1">+${item.detailItems.length - 6} more...</li>`;
+                        listsHtml += '</ul>';
+                    }
+                    
+                    if (item.selectedGroups && item.selectedGroups.length > 0) {
+                        listsHtml += `<div class="mt-3 small fw-semibold text-muted mb-1 text-uppercase" style="font-size:11px;letter-spacing:0.5px;">Selected Groups</div><ul class="mb-0 ps-3 small text-dark">`;
+                        item.selectedGroups.forEach(g => listsHtml += `<li>${g}</li>`);
+                        listsHtml += '</ul>';
+                    }
+
+                    rList.innerHTML += `
+                        <div class="accordion-item border-0 border-bottom bg-transparent">
+                            <h2 class="accordion-header" id="headingReadiness${idx}">
+                                <button class="accordion-button collapsed px-2 py-3 shadow-none bg-transparent" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReadiness${idx}">
+                                    <div class="d-flex gap-2 align-items-start w-100 me-2">
+                                        <div class="rounded-circle p-1 d-flex align-items-center justify-content-center ${bgIcon}" style="width:28px;height:28px;flex-shrink:0;">
+                                            <i class="bi ${icon} ${color} m-0" style="font-size: 14px;"></i>
+                                        </div>
+                                        <div class="flex-grow-1 overflow-hidden">
+                                            <div class="fw-semibold mb-0 text-dark text-truncate" style="font-size: 14px;">${item.title}</div>
+                                            <div class="text-muted text-truncate" style="font-size: 12px;">${item.description}</div>
+                                        </div>
+                                        <div class="ms-auto">
+                                            <span class="badge bg-secondary opacity-75 details-btn-badge px-2 py-1" data-expand-text="@L.T("Show Details") â–¼" data-collapse-text="@L.T("Hide Details") â–²">
+                                                @L.T("Show Details") â–¼
+                                            </span>
+                                        </div>
+                                    </div>
+                                </button>
+                            </h2>
+                            <div id="collapseReadiness${idx}" class="accordion-collapse collapse" data-bs-parent="#readinessAccordion">
+                                <div class="accordion-body pt-0 pb-3 px-2">
+                                    <div class="p-3 rounded border" style="background-color:#f8f9fa;">
+                                        <div class="mb-2 text-dark small">${item.description}</div>
+                                        
+                                        ${item.courseCode ? `<div class="fw-bold text-primary mb-2 mt-3"><i class="bi bi-book me-1"></i> ${item.courseCode} - ${item.courseName || ''}</div>` : ''}
+                                        
+                                        ${badgesHtml ? `<div class="mb-2 lh-lg">${badgesHtml}</div>` : ''}
+                                        
+                                        ${detailsDictHtml}
+                                        ${listsHtml}
+                                        ${actionHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    rList.innerHTML += `
+                        <div class="accordion-item px-2 py-3 border-0 border-bottom bg-transparent">
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="rounded-circle p-1 d-flex align-items-center justify-content-center ${bgIcon}" style="width:28px;height:28px;flex-shrink:0;">
+                                    <i class="bi ${icon} ${color} m-0" style="font-size: 14px;"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold mb-1 text-dark" style="font-size: 14px;">${item.title}</div>
+                                    <div class="text-muted" style="font-size: 12px; line-height: 1.4;">${item.description}</div>
+                                    ${actionHtml}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            rList.innerHTML += '</div>';
+
+            rState.classList.add('d-none');
+            rSummary.classList.remove('d-none');
+            rResults.classList.remove('d-none');
+
+            currentCheckValid = true;
+            btnGenerate.disabled = !data.canGenerate;
+
+            if (data.canGenerate && data.warningCount > 0) {
+                rList.insertAdjacentHTML('afterbegin', `<div class="alert alert-warning py-2 mb-2"><i class="bi bi-exclamation-circle"></i> @L.T("Ready to generate, but please review the warnings below.")</div>`);
+            } else if (!data.canGenerate) {
+                rList.insertAdjacentHTML('afterbegin', `<div class="alert alert-danger py-2 mb-2"><i class="bi bi-slash-circle"></i> @L.T("Cannot generate. Resolve critical issues first.")</div>`);
+            } else {
+                rList.insertAdjacentHTML('afterbegin', `<div class="alert alert-success py-2 mb-2"><i class="bi bi-check2-all"></i> @L.T("All ready! You can create and generate the timetable.")</div>`);
+            }
+
+        } catch (err) {
+            rState.innerHTML = `<i class="bi bi-exclamation-octagon fs-4 d-block mb-2 text-danger"></i><span class="text-danger">@L.T("Readiness Error"): ${err.message}</span>`;
+            btnGenerate.disabled = true;
+        } finally {
+            btnCheck.disabled = false;
+            btnCheck.innerHTML = '<i class="bi bi-arrow-repeat"></i> @L.T("Check")';
+        }
+    });
+
+    // Form Submission Actions
+    btnDraft.addEventListener('click', () => {
+        document.getElementById('SetAsActiveDraft').value = 'true';
+        document.getElementById('CreateAndGenerate').value = 'false';
+        form.submit();
+    });
+
+    btnGenerate.addEventListener('click', () => {
+        // Only allow if checked and valid
+        if(!currentCheckValid) {
+            alert('Please run the Readiness Check first before generating.');
+            return;
+        }
+        
+        const behavior = document.querySelector('input[name="GenerationBehavior"]:checked')?.value;
+        if(behavior === 'RegenerateEverything') {
+            if(!confirm('@L.T("WARNING: This will wipe out all existing sessions for this timetable! Are you sure you want to proceed?")')) return;
+        }
+        
+        document.getElementById('SetAsActiveDraft').value = 'true';
+        document.getElementById('CreateAndGenerate').value = 'true';
+        
+        btnGenerate.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
+        btnGenerate.disabled = true;
+        form.submit();
+    });
+
+    // --- Lab Split Plan Logic ---
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('#btnAdoptLabSplitPlan');
+        if (btn) {
+            const adoptedPlan = {
+                Adopted: true,
+                inputSignature: btn.getAttribute('data-input-signature'),
+                totalPracticalCourses: parseInt(btn.getAttribute('data-practical-courses')),
+                groupsNeedingSplit: parseInt(btn.getAttribute('data-groups-split')),
+                totalSubgroups: parseInt(btn.getAttribute('data-total-subgroups')),
+                totalWastedSeats: parseInt(btn.getAttribute('data-total-wasted')),
+                generatedAtUtc: new Date().toISOString()
+            };
+
+            // Save the whole object as JSON in the hidden input
+            document.getElementById('LabSplitPlanJson').value = JSON.stringify(adoptedPlan);
+            document.getElementById('IsLabSplitPlanAdopted').value = "true";
+            document.getElementById('LabSplitInputSignature').value = adoptedPlan.inputSignature;
+            console.log("Adopted LabSplitPlanJson:", document.getElementById('LabSplitPlanJson').value);
+            
+            // Hide warning and description, show summary card
+            document.getElementById('labSplitCardDescription')?.classList.add('d-none');
+            document.getElementById('labSplitOutdatedWarning')?.classList.add('d-none');
+            document.getElementById('labSplitSummaryCard')?.classList.remove('d-none');
+            
+            // Populate stats
+            document.getElementById('summaryPracticalCourses').innerText = adoptedPlan.totalPracticalCourses;
+            document.getElementById('summaryGroupsSplit').innerText = adoptedPlan.groupsNeedingSplit;
+            document.getElementById('summarySubgroups').innerText = adoptedPlan.totalSubgroups;
+            document.getElementById('summaryWastedSeats').innerText = adoptedPlan.totalWastedSeats;
+            document.getElementById('summaryTimestamp').innerText = new Date(adoptedPlan.generatedAtUtc).toLocaleString();
+            
+            // Close modal
+            var modalEl = document.getElementById('labSplitPreviewModal');
+            var modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if(modalInstance) modalInstance.hide();
+            
+            labSplitState = "Adopted";
+            updateLabSplitUIState();
+            
+            // Invalidate current readiness check so user is prompted to check again
+            rState.innerHTML = `<i class="bi bi-info-circle fs-4 d-block mb-2 text-primary"></i> <span class="text-primary">@L.T("Lab split plan adopted. Please run Readiness Check again.")</span>`;
+            rState.classList.remove('d-none');
+            rSummary.classList.add('d-none');
+            rResults.classList.add('d-none');
+            currentCheckValid = false;
+            btnGenerate.disabled = true;
+        }
+    });
+
+    function invalidateLabSplitPlan() {
+        const jsonInput = document.getElementById('LabSplitPlanJson');
+        if (jsonInput && jsonInput.value) {
+            jsonInput.value = '';
+            document.getElementById('IsLabSplitPlanAdopted').value = "false";
+            document.getElementById('LabSplitInputSignature').value = "";
+            document.getElementById('labSplitSummaryCard')?.classList.add('d-none');
+            document.getElementById('labSplitCardDescription')?.classList.remove('d-none');
+            
+            labSplitState = "Outdated";
+            updateLabSplitUIState();
+            
+            // Mark readiness invalid
+            currentCheckValid = false;
+            btnGenerate.disabled = true;
+            rSummary.classList.add('d-none');
+            rResults.classList.add('d-none');
+            rState.innerHTML = `<i class="bi bi-exclamation-triangle fs-4 d-block mb-2 text-danger"></i> <span class="text-danger">@L.T("Inputs changed. Please check readiness again.")</span>`;
+            rState.classList.remove('d-none');
+        } else if (labSplitState === "Preview Generated") {
+            labSplitState = "Outdated";
+            updateLabSplitUIState();
+        }
+    }
+
+    // Attach invalidation to key inputs
+    const inputsToWatch = [semSelect, progSelect, yearSelect];
+    inputsToWatch.forEach(el => {
+        if(el) el.addEventListener('change', invalidateLabSplitPlan);
+    });
+    
+    // For dynamically generated checkboxes (AllowedDays, SelectedGroupIds, AllowedTimeSlotIds)
+    form.addEventListener('change', function(e) {
+        if (e.target.name === 'AllowedDays' || e.target.name === 'SelectedGroupIds' || e.target.name === 'AllowedTimeSlotIds') {
+            invalidateLabSplitPlan();
+        }
+    });
+
+    // Init
+    await loadTimeSlots();
+});
+</script>
+}
+

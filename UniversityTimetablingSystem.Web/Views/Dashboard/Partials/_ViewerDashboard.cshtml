@@ -1,0 +1,63 @@
+@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model DashboardIndexDto
+@{
+    var s = Model.ViewerSummary!;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-calendar2-check fs-1 text-primary mb-3 d-block"></i>
+                <h4 class="fw-bold">@s.PublishedTimetablesCount @L.T("Published Timetables Available")</h4>
+                <p class="text-muted mb-4">@L.T("View the officially released and approved schedules.")</p>
+                
+                @if (s.PublishedTimetablesCount > 0)
+                {
+                    <a href="/Timetables" class="btn btn-primary px-4 py-2">@L.T("Browse Timetables") <i class="bi bi-arrow-right ms-2"></i></a>
+                }
+            </div>
+        </div>
+
+        @if (s.RecentPublishedSchedules.Any())
+        {
+            <div class="card shadow-sm">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Recent Published Schedules")</h5>
+                </div>
+                <div class="card-body px-4">
+                    <div class="table-responsive mt-3">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>@L.T("Timetable")</th>
+                                    <th>@L.T("Semester")</th>
+                                    <th class="text-end">@L.T("Action")</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var t in s.RecentPublishedSchedules)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@t.Title</td>
+                                        <td>@t.Semester</td>
+                                        <td class="text-end">
+                                            <a href="/Timetables/Details/@t.TimetableId" class="btn btn-sm btn-outline-primary">@L.T("View")</a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <h5>@L.T("No published timetables available")</h5>
+                <p>@L.T("Check back later when timetables are approved and published.")</p>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,169 @@
+@using UniversityTimetablingSystem.Domain.Entities
+@model UniversityTimetablingSystem.Web.ViewModels.TimetableDetailsVm
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0"><i class="bi bi-clock-history"></i> @L.T("Timetable Activity History")</h5>
+            
+            <div class="btn-group" role="group">
+                <input type="radio" class="btn-check" name="btnradio" id="btnradio-all" autocomplete="off" checked onclick="filterActivities('All')">
+                <label class="btn btn-outline-primary btn-sm" for="btnradio-all">@L.T("All")</label>
+
+                <input type="radio" class="btn-check" name="btnradio" id="btnradio-gen" autocomplete="off" onclick="filterActivities('Generations')">
+                <label class="btn btn-outline-primary btn-sm" for="btnradio-gen">@L.T("Generations")</label>
+
+                <input type="radio" class="btn-check" name="btnradio" id="btnradio-man" autocomplete="off" onclick="filterActivities('ManualEdits')">
+                <label class="btn btn-outline-primary btn-sm" for="btnradio-man">@L.T("Manual Edits")</label>
+
+                <input type="radio" class="btn-check" name="btnradio" id="btnradio-app" autocomplete="off" onclick="filterActivities('Approvals')">
+                <label class="btn btn-outline-primary btn-sm" for="btnradio-app">@L.T("Approvals")</label>
+            </div>
+        </div>
+
+        @{
+            var generationsCount = Model.ActivityLogs.Count(x => x.Action.Contains("Generate") || x.Action == "SettingsUpdated");
+            var manualEditsCount = Model.ActivityLogs.Count(x => x.Action.StartsWith("ManualSession") || x.Action == "UnscheduledSessionManuallyScheduled" || x.Action == "LabSplitPlanAdopted");
+            var approvalsCount = Model.ActivityLogs.Count(x => x.Action.Contains("Approval") || x.Action.Contains("Publish"));
+        }
+
+        <div class="row g-3 mb-4 text-center">
+            <div class="col-md-3">
+                <div class="border rounded p-3 bg-light">
+                    <div class="fs-3 fw-bold text-primary">@Model.ActivityLogs.Count</div>
+                    <div class="text-muted small">@L.T("Total Actions")</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="border rounded p-3 bg-light">
+                    <div class="fs-3 fw-bold text-success">@generationsCount</div>
+                    <div class="text-muted small">@L.T("Generations")</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="border rounded p-3 bg-light">
+                    <div class="fs-3 fw-bold text-warning">@manualEditsCount</div>
+                    <div class="text-muted small">@L.T("Manual Edits")</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="border rounded p-3 bg-light">
+                    <div class="fs-3 fw-bold text-info">@approvalsCount</div>
+                    <div class="text-muted small">@L.T("Approvals")</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="timeline-container">
+            @if (!Model.ActivityLogs.Any())
+            {
+                <div class="text-muted text-center py-5">
+                    <i class="bi bi-clock fs-1 d-block mb-3 text-secondary"></i>
+                    @L.T("No activities recorded yet.")
+                </div>
+            }
+            else
+            {
+                <ul class="timeline-with-icons">
+                    @foreach (var log in Model.ActivityLogs)
+                    {
+                        var isGen = log.Action.Contains("Generate") || log.Action == "SettingsUpdated";
+                        var isMan = log.Action.StartsWith("ManualSession") || log.Action == "UnscheduledSessionManuallyScheduled" || log.Action == "LabSplitPlanAdopted";
+                        var isApp = log.Action.Contains("Approval") || log.Action.Contains("Publish");
+                        
+                        var filterClass = "All " + (isGen ? "Generations " : "") + (isMan ? "ManualEdits " : "") + (isApp ? "Approvals " : "");
+                        var iconClass = "bi-circle-fill text-secondary";
+                        
+                        if (log.Action.Contains("Create")) iconClass = "bi-plus-circle text-primary";
+                        if (log.Action.Contains("Generate") || log.Action == "SettingsUpdated") iconClass = "bi-gear-fill text-success";
+                        if (log.Action == "LabSplitPlanAdopted") iconClass = "bi-diagram-3-fill text-success";
+                        if (log.Action == "ManualSessionAdded" || log.Action == "UnscheduledSessionManuallyScheduled") iconClass = "bi-calendar-plus text-warning";
+                        if (log.Action == "ManualSessionEdited") iconClass = "bi-pencil-fill text-warning";
+                        if (log.Action == "ManualSessionDeleted") iconClass = "bi-calendar-minus text-danger";
+                        if (log.Action.Contains("Submitted")) iconClass = "bi-send-fill text-info";
+                        if (log.Action == "ApprovalApproved" || log.Action == "TimetableApproved") iconClass = "bi-check-circle-fill text-success";
+                        if (log.Action == "ApprovalRejected") iconClass = "bi-x-circle-fill text-danger";
+                        if (log.Action.Contains("Publish")) iconClass = "bi-megaphone-fill text-primary";
+
+                        <li class="timeline-item mb-4 @filterClass">
+                            <span class="timeline-icon">
+                                <i class="bi @iconClass"></i>
+                            </span>
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between">
+                                        <h6 class="fw-bold mb-1">@L.T(log.EntityDisplayName)</h6>
+                                        <div class="text-muted small">@log.CreatedAt.ToString("MMM dd, yyyy HH:mm")</div>
+                                    </div>
+                                    <p class="text-muted mb-2">@log.Description</p>
+                                    
+                                    @if (!string.IsNullOrEmpty(log.OldValues) || !string.IsNullOrEmpty(log.NewValues))
+                                    {
+                                        <div class="row gx-3 mt-2">
+                                            @if (!string.IsNullOrEmpty(log.OldValues))
+                                            {
+                                                <div class="col-md-6">
+                                                    <div class="bg-light p-2 rounded small border border-danger border-opacity-25">
+                                                        <strong class="text-danger"><i class="bi bi-dash-circle"></i> @L.T("Previous")</strong>
+                                                        <div class="mt-1 text-break">@log.OldValues</div>
+                                                    </div>
+                                                </div>
+                                            }
+                                            @if (!string.IsNullOrEmpty(log.NewValues))
+                                            {
+                                                <div class="col-md-6">
+                                                    <div class="bg-light p-2 rounded small border border-success border-opacity-25">
+                                                        <strong class="text-success"><i class="bi bi-plus-circle"></i> @L.T("Current")</strong>
+                                                        <div class="mt-1 text-break">@log.NewValues</div>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline-with-icons {
+    border-left: 2px solid #e9ecef;
+    padding-left: 0;
+    list-style: none;
+    margin-bottom: 0;
+}
+
+.timeline-item {
+    position: relative;
+    padding-left: 2rem;
+}
+
+.timeline-icon {
+    position: absolute;
+    left: -11px;
+    top: 5px;
+    background-color: #fff;
+    padding: 2px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+}
+</style>
+
+<script>
+function filterActivities(category) {
+    var items = document.querySelectorAll('.timeline-item');
+    items.forEach(function(item) {
+        if (category === 'All' || item.classList.contains(category)) {
+            item.style.display = 'block';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+</script>
+

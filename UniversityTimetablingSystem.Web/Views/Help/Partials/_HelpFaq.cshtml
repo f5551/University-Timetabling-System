@@ -1,0 +1,140 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-4 text-primary d-flex align-items-center">
+            <span class="bg-primary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-chat-square-dots"></i></span>
+            @L.T("Frequently Asked Questions")
+        </h2>
+        
+        <p class="lead text-secondary mb-5">Find comprehensive answers to the most common issues and questions you might encounter while using the system. Click on any question to reveal its solution.</p>
+
+        <div class="accordion accordion-flush border border-light rounded-4 shadow-sm overflow-hidden" id="faqAccordion">
+            
+            <!-- FAQ 1 -->
+            <div class="accordion-item border-bottom">
+                <h2 class="accordion-header" id="faq-heading-1">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-1" aria-expanded="false" aria-controls="faq-collapse-1">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> @L.T("Why do practical sessions not appear in my timetable?")</button>
+                </h2>
+                <div id="faq-collapse-1" class="accordion-collapse collapse" aria-labelledby="faq-heading-1" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>This happens if you skipped the <a href="#" onclick="goToTab('tab-lab-split')" class="fw-bold">@L.T("Lab Split")</a> step before generating, or if the course does not have practical hours defined in the <strong>@L.T("Courses Setup")</strong>.</p>
+                        <div class="d-flex p-3 bg-white border border-success border-start border-4 rounded mt-3">
+                            <i class="bi bi-check-circle-fill text-success fs-4 me-3"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Solution:")</h6>
+                                <p class="mb-0">Ensure the course has Practical hours > 0. Then open your timetable draft, click "Preview Lab Split", and click "Adopt Plan" to generate the necessary subgroups.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ 2 -->
+            <div class="accordion-item border-bottom">
+                <h2 class="accordion-header" id="faq-heading-2">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-2" aria-expanded="false" aria-controls="faq-collapse-2">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> @L.T("Why did the Readiness Check fail?")</button>
+                </h2>
+                <div id="faq-collapse-2" class="accordion-collapse collapse" aria-labelledby="faq-heading-2" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>The Readiness Check acts as a safety gate. It fails when there is a critical missing configuration that prevents the generation algorithm from running safely.</p>
+                        <ul class="list-unstyled mb-3">
+                            <li class="mb-2"><i class="bi bi-x text-danger fw-bold me-2"></i> No rooms available for the selected Room Type.</li>
+                            <li class="mb-2"><i class="bi bi-x text-danger fw-bold me-2"></i> Room capacity is smaller than the student group size.</li>
+                            <li class="mb-2"><i class="bi bi-x text-danger fw-bold me-2"></i> No instructors assigned to courses.</li>
+                            <li class="mb-2"><i class="bi bi-x text-danger fw-bold me-2"></i> No Time Slots selected for the timetable.</li>
+                        </ul>
+                        <div class="d-flex p-3 bg-white border border-success border-start border-4 rounded mt-3">
+                            <i class="bi bi-check-circle-fill text-success fs-4 me-3"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Solution:")</h6>
+                                <p class="mb-0">Review the specific error messages listed in the <a href="#" onclick="goToTab('tab-readiness')" class="fw-bold">@L.T("Readiness Check")</a> tab and correct the corresponding data in the Setup sections (Rooms, Courses, Instructors).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ 3 -->
+            <div class="accordion-item border-bottom">
+                <h2 class="accordion-header" id="faq-heading-3">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-3" aria-expanded="false" aria-controls="faq-collapse-3">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> What does "Draft/Generated Overlap" mean?
+                    </button>
+                </h2>
+                <div id="faq-collapse-3" class="accordion-collapse collapse" aria-labelledby="faq-heading-3" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>This warning means you have two timetables for the exact same Semester and Program that are actively competing for resources. The system only allows one active timetable per context unless explicitly permitted by Settings.</p>
+                        <div class="d-flex p-3 bg-white border border-success border-start border-4 rounded mt-3">
+                            <i class="bi bi-check-circle-fill text-success fs-4 me-3"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Solution:")</h6>
+                                <p class="mb-0">Archive or delete the older Draft/Generated timetable before attempting to create or generate a new one.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ 4 -->
+            <div class="accordion-item border-bottom">
+                <h2 class="accordion-header" id="faq-heading-4">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-4" aria-expanded="false" aria-controls="faq-collapse-4">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> @L.T("Why is the Publish button disabled?")</button>
+                </h2>
+                <div id="faq-collapse-4" class="accordion-collapse collapse" aria-labelledby="faq-heading-4" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>A timetable can only be published to students and instructors if it has successfully reached the <code>Approved</code> status.</p>
+                        <div class="d-flex p-3 bg-white border border-success border-start border-4 rounded mt-3">
+                            <i class="bi bi-check-circle-fill text-success fs-4 me-3"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Solution:")</h6>
+                                <p class="mb-0">Submit the timetable for approval. Once all required reviewers (e.g., Dean, Head, Quality) approve it, the Publish button will become active. Read more about the <a href="#" onclick="goToTab('tab-approval')" class="fw-bold">@L.T("Approval Workflow")</a>.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ 5 -->
+            <div class="accordion-item border-bottom">
+                <h2 class="accordion-header" id="faq-heading-5">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-5" aria-expanded="false" aria-controls="faq-collapse-5">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> Why is a timetable showing up in "My Approval Queue"?
+                    </button>
+                </h2>
+                <div id="faq-collapse-5" class="accordion-collapse collapse" aria-labelledby="faq-heading-5" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>Because your user account holds a role (e.g., Dean, Head of Department, Quality Officer) that is designated as part of the Approval Matrix for that specific timetable's college or department.</p>
+                        <div class="d-flex p-3 bg-white border border-success border-start border-4 rounded mt-3">
+                            <i class="bi bi-check-circle-fill text-success fs-4 me-3"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Solution:")</h6>
+                                <p class="mb-0">Review the timetable carefully, check for any reported conflicts, and click either <strong>@L.T("Approve")</strong> or <strong>@L.T("Reject (with a detailed reason)")</strong>.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ 6 -->
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="faq-heading-6">
+                    <button class="accordion-button collapsed fw-bold py-4 bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-collapse-6" aria-expanded="false" aria-controls="faq-collapse-6">
+                        <i class="bi bi-question-circle text-primary me-3 fs-5"></i> @L.T("Why is a room shown as unavailable during Manual Edit?")</button>
+                </h2>
+                <div id="faq-collapse-6" class="accordion-collapse collapse" aria-labelledby="faq-heading-6" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body bg-light text-secondary lh-lg p-4">
+                        <p>A room is strictly locked out of scheduling if:</p>
+                        <ul class="list-unstyled mb-0">
+                            <li class="mb-2"><i class="bi bi-lock-fill text-warning fw-bold me-2"></i> It is marked as "Out of Service" by an administrator.</li>
+                            <li class="mb-2"><i class="bi bi-calendar-x text-danger fw-bold me-2"></i> It is already booked by another <strong>@L.T("Published")</strong> or <strong>@L.T("Approved")</strong> timetable for that exact time slot.</li>
+                            <li class="mb-2"><i class="bi bi-exclamation-octagon text-info fw-bold me-2"></i> It does not match the allowed Room Type for the session (e.g., attempting to place a Lab session inside an Auditorium).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>

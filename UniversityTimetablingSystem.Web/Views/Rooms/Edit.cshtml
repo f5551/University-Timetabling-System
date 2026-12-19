@@ -1,0 +1,40 @@
+@model Room
+@{ ViewData["Title"] = L.T("Edit Room"); }
+<div class="page-header"><h1 class="page-title">@L.T("Edit Room")</h1></div>
+<div class="card"><div class="card-body"><form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+<div class="row g-3">
+<div class="col-md-4"><label class="form-label">@L.T("Code")</label><input asp-for="Code" class="form-control" /></div>
+<div class="col-md-4"><label class="form-label">@L.T("Name")</label><input asp-for="Name" class="form-control" /></div>
+<div class="col-md-4"><label class="form-label">@L.T("Capacity")</label><input asp-for="Capacity" type="number" class="form-control" /></div>
+<div class="col-md-4">
+    <label class="form-label">@L.T("Type")</label>
+    <select name="Type" id="Type" class="form-select">
+        @{
+            var normalizedTypeName = UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetNormalizedName(Model.Type);
+            var normalizedType = UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList()
+                .FirstOrDefault(t => UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetNormalizedName(t) == normalizedTypeName);
+        }
+        @foreach (var t in UniversityTimetablingSystem.Domain.Enums.RoomTypeHelper.GetAllowedRoomTypesList())
+        {
+            if (t == normalizedType || (normalizedType == default && t == Model.Type))
+            {
+                <option value="@((int)t)" selected>@L.T(t.ToString())</option>
+            }
+            else
+            {
+                <option value="@((int)t)">@L.T(t.ToString())</option>
+            }
+        }
+    </select>
+</div>
+<div class="col-md-4"><label class="form-label">@L.T("Building")</label><select asp-for="BuildingId" asp-items="ViewBag.Buildings" class="form-select"><option value="">-- none --</option></select></div>
+<div class="col-md-2"><label class="form-label">@L.T("Floor")</label><input asp-for="Floor" type="number" class="form-control" /></div>
+<div class="col-md-2"><label class="form-label">Room #</label><input asp-for="RoomNumber" class="form-control" /></div>
+<div class="col-md-3"><div class="form-check mt-4"><input class="form-check-input" asp-for="HasProjector" /><label class="form-check-label">@L.T("Has Projector")</label></div></div>
+<div class="col-md-3"><div class="form-check mt-4"><input class="form-check-input" asp-for="HasComputers" /><label class="form-check-label">@L.T("Has Computers")</label></div></div>
+<div class="col-md-3"><div class="form-check mt-4"><input class="form-check-input" asp-for="HasWhiteboard" /><label class="form-check-label">@L.T("Has Whiteboard")</label></div></div>
+<div class="col-md-3"><div class="form-check mt-4"><input class="form-check-input" asp-for="IsActive" /><label class="form-check-label">@L.T("Active")</label></div></div>
+</div>
+<div class="mt-4"><button class="btn btn-accent">@L.T("Update")</button> <a asp-action="Index" class="btn btn-outline-secondary">@L.T("Cancel")</a></div>
+</form></div></div>

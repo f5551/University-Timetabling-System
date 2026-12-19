@@ -1,0 +1,19 @@
+@model List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+<div class="report-summary-grid mb-4">
+    @foreach (var item in Model)
+    {
+        var severityClass = string.IsNullOrEmpty(item.Severity) ? "" : $"severity-{item.Severity}";
+        <div class="summary-card @severityClass">
+            <span class="summary-value">@item.Value</span>
+            <span class="summary-label">@item.Label</span>
+            @if (!string.IsNullOrEmpty(item.Hint))
+            {
+                <div class="text-muted small mt-1">@item.Hint</div>
+            }
+        </div>
+    }
+</div>

@@ -1,0 +1,165 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.ProgramReadinessReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Program Readiness Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Program Readiness Report");
+        ViewData["ReportIcon"] = "bi-shield-check";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Program Readiness Report"),
+            ReportCategory = L.T("Program Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ProgramName = Model.GetProgramName(Model.ProgramId ?? 0),
+            SemesterName = Model.GetSemesterName(Model.SemesterId ?? 0),
+            StudyYear = Model.StudyYear,
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Program"), Value = Model.GetProgramName(Model.ProgramId ?? 0) },
+                new() { Label = L.T("Semester"), Value = Model.GetSemesterName(Model.SemesterId ?? 0) },
+                new() { Label = L.T("Study Year"), Value = Model.StudyYear.HasValue ? Model.StudyYear.ToString()! : L.T("All") }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Status"), Value = L.T(Model.ReadinessStatus ?? ""), Severity = Model.ReadinessStatus == "Ready" ? "success" : Model.ReadinessStatus == "Needs Review" ? "warning" : "danger" },
+                new() { Label = L.T("Critical"), Value = Model.CriticalProblems.ToString(), Severity = "danger" },
+                new() { Label = L.T("Warnings"), Value = Model.Warnings.ToString(), Severity = "warning" },
+                new() { Label = L.T("No Instructor"), Value = Model.CoursesWithoutInstructor.ToString(), Severity = "info" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-muted">@L.T("Program") <span class="text-danger">*</span></label>
+                    <select asp-for="ProgramId" asp-items="Model.Programs" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Program") --</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-muted">@L.T("Semester") <span class="text-danger">*</span></label>
+                    <select asp-for="SemesterId" asp-items="Model.Semesters" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Semester") --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Study Year")</label>
+                    <input type="number" asp-for="StudyYear" class="form-control form-control-sm" placeholder="@L.T("All")" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("ProgramReadiness")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.ProgramId.HasValue && Model.SemesterId.HasValue)
+    {
+        var statusColor = Model.ReadinessStatus == "Ready" ? "bg-success" : (Model.ReadinessStatus == "Needs Review" ? "bg-warning text-dark" : "bg-danger");
+
+        <div class="row g-4 mb-4 no-print">
+            <div class="col-md-4">
+                <div class="card @statusColor text-white h-100 text-center py-4 shadow-sm">
+                    <div class="card-body">
+                        <i class="bi bi-shield-fill-check fs-1 mb-2"></i>
+                        <h2 class="fw-bold mb-0 text-white">@L.T(Model.ReadinessStatus)</h2>
+                        <div class="mt-2 text-white-50">@L.T("Overall Status")</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="row g-3 h-100">
+                    <div class="col-sm-6">
+                        <div class="card border-danger border-start border-4 h-100 shadow-sm">
+                            <div class="card-body">
+                                <h6 class="text-danger fw-bold"><i class="bi bi-x-circle"></i> @L.T("Critical Problems")</h6>
+                                <h2 class="text-dark">@Model.CriticalProblems</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="card border-warning border-start border-4 h-100 shadow-sm">
+                            <div class="card-body">
+                                <h6 class="text-warning fw-bold text-dark"><i class="bi bi-exclamation-triangle"></i> @L.T("Warnings")</h6>
+                                <h2 class="text-dark">@Model.Warnings</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-danger text-white fw-bold">
+                        <i class="bi bi-x-octagon"></i> @L.T("Critical Issues Blocking Generation")
+                    </div>
+                    <div class="card-body p-0">
+                        @if (!Model.CriticalIssuesList.Any())
+                        {
+                            <div class="p-4 text-center text-muted">@L.T("No critical issues found.")</div>
+                        }
+                        else
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var issue in Model.CriticalIssuesList)
+                                {
+                                    <li class="list-group-item text-danger border-bottom"><i class="bi bi-dot"></i> @issue</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-warning text-dark fw-bold">
+                        <i class="bi bi-exclamation-triangle"></i> @L.T("Warnings (Can still generate)")
+                    </div>
+                    <div class="card-body p-0">
+                        @if (!Model.WarningsList.Any())
+                        {
+                            <div class="p-4 text-center text-muted">@L.T("No warnings found.")</div>
+                        }
+                        else
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var issue in Model.WarningsList)
+                                {
+                                    <li class="list-group-item text-dark border-bottom"><i class="bi bi-dot"></i> @issue</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Program and Semester and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-shield-check";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>

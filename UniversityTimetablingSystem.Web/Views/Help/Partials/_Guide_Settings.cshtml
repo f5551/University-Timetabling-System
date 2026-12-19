@@ -1,0 +1,71 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-secondary d-flex align-items-center">
+            <span class="bg-secondary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-gear"></i></span>
+            @L.T("Settings Center")
+        </h2>
+        <p class="lead text-secondary mb-5">Global configuration hub strictly restricted to System Administrators. Modify the core behavior of the timetabling algorithm and system-wide policies here.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Configuration Modules")</h4>
+                
+                <div class="row g-4 mb-5">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-start p-3 bg-light rounded-4 border-0 h-100">
+                            <i class="bi bi-building-fill fs-3 text-primary me-3 mt-1"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("System Profile")</h6>
+                                <p class="text-secondary small mb-0">Manage general university details, upload official logos for reports, and set the globally active academic year and semester.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-start p-3 bg-light rounded-4 border-0 h-100">
+                            <i class="bi bi-sliders fs-3 text-success me-3 mt-1"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Timetable Defaults")</h6>
+                                <p class="text-secondary small mb-0">Set global generation constraints, such as enforcing a Maximum Hours Per Day limit for students, or designating preferred university-wide break slots (e.g., Friday prayer).</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-start p-3 bg-light rounded-4 border-0 h-100">
+                            <i class="bi bi-list-check fs-3 text-info me-3 mt-1"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Approval Settings")</h6>
+                                <p class="text-secondary small mb-0">Configure the strictness of the approval matrix. Decide if Head of Department approval is mandatory before the Dean is allowed to review.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-start p-3 bg-light rounded-4 border-0 h-100">
+                            <i class="bi bi-diagram-3-fill fs-3 text-warning me-3 mt-1"></i>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@L.T("Lab Split Defaults")</h6>
+                                <p class="text-secondary small mb-0">Set the default capacity thresholds used by the mathematical splitter, and customize the naming conventions for generated subgroups (e.g., -P1 vs -LabA).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning mt-4 d-flex align-items-start border-0 border-start border-warning border-4 rounded shadow-sm bg-warning bg-opacity-10">
+                    <i class="bi bi-shield-exclamation fs-3 text-warning me-3 mt-1"></i>
+                    <div>
+                        <h6 class="alert-heading fw-bold mb-1">@L.T("Critical Notice on Retroactivity")</h6>
+                        <p class="mb-0 text-dark">Changing <strong>@L.T("Timetable Defaults")</strong> or <strong>@L.T("Approval Settings")</strong> will <em>only</em> affect newly created timetables. Existing Drafts or Generated timetables are isolated and will retain the settings they captured at the exact moment they were created.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-secondary rounded-pill px-4" onclick="goToTab('tab-users')"><i class="bi bi-people me-2"></i>@L.T("Roles & Permissions")</button>
+        </div>
+    </div>
+</div>

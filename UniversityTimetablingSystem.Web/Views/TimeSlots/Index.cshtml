@@ -1,0 +1,117 @@
+@model List<TimeSlot>
+@{ 
+    ViewData["Title"] = L.T("Time Slots");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration; 
+    var selActive = (string?)ViewBag.SelectedActive;
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-clock text-info"></i> @L.T("Time Slots")</h1>
+        <div class="page-subtitle">@L.T("Daily teaching periods used by the timetable.")</div>
+    </div>
+    @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-form="tsForm" data-bs-toggle="modal" data-bs-target="#tsModal">
+        <i class="bi bi-plus-lg"></i> @L.T("Add Time Slot")
+    </button> }
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All Status")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table modern-table mb-0">
+            <thead><tr><th style="width:90px">@L.T("Order")</th><th>@L.T("Name")</th><th>@L.T("Start")</th><th>@L.T("End")</th><th>@L.T("Duration")</th><th>@L.T("Active")</th><th class="text-end">@L.T("Actions")</th></tr></thead>
+            <tbody>
+            @if (!Model.Any())
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">@L.T("No time slots yet. Click") <strong>@L.T("Add Time Slot")</strong> @L.T("to create one.")</td></tr>
+            }
+            @foreach (var t in Model)
+            {
+                var dur = (t.EndTime - t.StartTime).TotalMinutes;
+                <tr>
+                    <td><span class="code-badge">@t.OrderIndex</span></td>
+                    <td><div class="fw-semibold">@t.Name</div></td>
+                    <td>@t.StartTime.ToString(@"hh\:mm")</td>
+                    <td>@t.EndTime.ToString(@"hh\:mm")</td>
+                    <td>@dur.ToString("0") @L.T("min")</td>
+                    <td>@(t.IsActive ? Html.Raw($"<span class='badge-status badge-ready'>{@L.T("Active")}</span>") : Html.Raw($"<span class='badge-status badge-inactive'>{@L.T("Inactive")}</span>"))</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-soft btn-edit-entity" data-form="tsForm" data-modal="#tsModal" data-get-url="/TimeSlots/Get/@t.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+                        <form asp-action="ToggleActive" asp-route-id="@t.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(t.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+                        <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete this time slot? It cannot be undone.")');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ============== Time Slot Modal ============== -->
+<div class="modal fade" id="tsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form asp-action="Save" method="post" id="tsForm" class="entity-form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id" />
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title"><i class="bi bi-clock"></i> <span class="lbl-add">@L.T("Add Time Slot")</span><span class="lbl-edit d-none">@L.T("Edit Time Slot")</span></h5>
+            <div class="text-muted small">@L.T("Define a teaching period in the day.")</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-8"><label class="form-label">@L.T("Name") <span class="text-danger">*</span></label>
+              <input class="form-control" name="Name" maxlength="50" placeholder="e.g. 08:00 - 09:30" required />
+              <div class="invalid-feedback">@L.T("Name is required.")</div></div>
+            <div class="col-md-4"><label class="form-label">@L.T("Order") <span class="text-danger">*</span></label>
+              <input class="form-control" name="OrderIndex" type="number" min="1" data-arabic-digits required />
+              <div class="invalid-feedback">@L.T("Order must be greater than 0.")</div></div>
+            <div class="col-md-6"><label class="form-label">@L.T("Start Time") <span class="text-danger">*</span></label>
+              <input class="form-control" name="StartTime" type="time" required /></div>
+            <div class="col-md-6"><label class="form-label">@L.T("End Time") <span class="text-danger">*</span></label>
+              <input class="form-control" name="EndTime" type="time" required />
+              <div class="form-text">@L.T("Must be after Start Time.")</div></div>
+            <div class="col-md-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                <input type="hidden" name="IsActive" value="false" />
+                <label class="form-check-label">@L.T("Active")</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+          <button type="submit" class="btn btn-accent btn-save">
+            <span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save")</span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+}
+

@@ -1,0 +1,155 @@
+@model UniversityTimetablingSystem.Web.ViewModels.Reports.CoursesByProgramReportVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Courses by Program Report");
+}
+
+<div class="reports-page container-fluid py-4">
+    @{
+        ViewData["ReportTitle"] = L.T("Courses by Program Report");
+        ViewData["ReportIcon"] = "bi-book";
+        ViewData["ReportDescription"] = "";
+    }
+    @await Html.PartialAsync("Partials/_ReportHeader")
+
+    @{
+        var printMeta = new UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+        {
+            ReportTitle = L.T("Courses by Program Report"),
+            ReportCategory = L.T("Program Reports"),
+            PrintedBy = User.Identity?.Name ?? "Admin",
+            ProgramName = Model.GetProgramName(Model.ProgramId ?? 0),
+            SemesterName = Model.SemesterId.HasValue ? Model.GetSemesterName(Model.SemesterId.Value) : null,
+            StudyYear = Model.StudyYear,
+            AppliedFilters = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportFilterItemVm>
+            {
+                new() { Label = L.T("Program"), Value = Model.GetProgramName(Model.ProgramId ?? 0) },
+                new() { Label = L.T("Semester"), Value = Model.SemesterId.HasValue ? Model.GetSemesterName(Model.SemesterId.Value) : L.T("All") },
+                new() { Label = L.T("Study Year"), Value = Model.StudyYear.HasValue ? Model.StudyYear.ToString()! : L.T("All") }
+            },
+            SummaryItems = new List<UniversityTimetablingSystem.Web.ViewModels.Reports.ReportSummaryItemVm>
+            {
+                new() { Label = L.T("Total Courses"), Value = Model.Items.Count.ToString(), Severity = "primary" },
+                new() { Label = L.T("Theory Courses"), Value = Model.Items.Count(c => c.SessionType == "Theory").ToString(), Severity = "info" },
+                new() { Label = L.T("Practical Courses"), Value = Model.Items.Count(c => c.SessionType == "Practical" || c.SessionType == "Theory and Practical").ToString(), Severity = "success" },
+                new() { Label = L.T("Without Instructor"), Value = Model.Items.Count(c => string.IsNullOrEmpty(c.Instructor)).ToString(), Severity = "warning" }
+            }
+        };
+    }
+    @await Html.PartialAsync("Partials/_ReportPrintLayout", printMeta)
+
+    <div class="card report-filter-card shadow-sm border-0 mb-4 no-print">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-muted">@L.T("Program") <span class="text-danger">*</span></label>
+                    <select asp-for="ProgramId" asp-items="Model.Programs" class="form-select form-select-sm" required>
+                        <option value="">-- @L.T("Select Program") --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small text-muted">@L.T("Semester")</label>
+                    <select asp-for="SemesterId" asp-items="Model.Semesters" class="form-select form-select-sm">
+                        <option value="">-- @L.T("All Semesters") --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-muted">@L.T("Study Year")</label>
+                    <input type="number" asp-for="StudyYear" class="form-control form-control-sm" placeholder="@L.T("All")" />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 mb-1"><i class="bi bi-funnel"></i> @L.T("Apply Filters")</button>
+                    <a href="@Url.Action("CoursesByProgram")" class="btn btn-light btn-sm w-100 border"><i class="bi bi-x-circle"></i> @L.T("Reset Filters")</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.ProgramId.HasValue)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive report-table-wrapper print-table-wrapper">
+                    <table class="table table-hover table-striped mb-0 align-middle report-table print-report-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th><span class="screen-label">@L.T("Course Code")</span><span class="print-label">@L.T("Code")</span></th>
+                                <th><span class="screen-label">@L.T("Course Name")</span><span class="print-label">@L.T("Course")</span></th>
+                                <th><span class="screen-label">@L.T("Study Year")</span><span class="print-label">@L.T("Year")</span></th>
+                                <th><span class="screen-label">@L.T("Semester")</span><span class="print-label">@L.T("Sem")</span></th>
+                                <th>@L.T("Type")</th>
+                                <th>@L.T("Hours")</th>
+                                <th><span class="screen-label">@L.T("Required Room Type")</span><span class="print-label">@L.T("Room")</span></th>
+                                <th><span class="screen-label">@L.T("Linked Groups")</span><span class="print-label">@L.T("Groups")</span></th>
+                                <th>@L.T("Instructor")</th>
+                                <th><span class="screen-label">@L.T("Source")</span><span class="print-label">@L.T("Src")</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Items.Any())
+                            {
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted py-4">@L.T("No report data found")</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in Model.Items)
+                                {
+                                    <tr>
+                                        <td><span class="badge bg-light text-dark border">@item.CourseCode</span></td>
+                                        <td class="fw-bold">@item.CourseName</td>
+                                        <td>@item.StudyYear</td>
+                                        <td>@item.SemesterName</td>
+                                        <td>@item.SessionType</td>
+                                        <td>@item.TheoryHours T, @item.PracticalHours P</td>
+                                        <td>@item.RequiredRoomType</td>
+                                        <td>@item.LinkedGroups</td>
+                                        <td>@item.Instructor</td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(item.PlanSource))
+                                            {
+                                                <span class="badge @(item.PlanSource.Contains("Legacy") ? "bg-warning text-dark" : "bg-secondary") screen-label">@L.T(item.PlanSource)</span>
+                                                <span class="badge @(item.PlanSource.Contains("Legacy") ? "bg-warning text-dark" : "bg-secondary") print-label d-none">
+                                                    @if(item.PlanSource.Contains("Legacy")) { <text>Lgc</text> }
+                                                    else if(item.PlanSource == "Plan Item Link") { <text>Plan</text> }
+                                                    else { @L.T(item.PlanSource) }
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="print-only">
+            @await Html.PartialAsync("Partials/_ReportPrintFooter", printMeta)
+        </div>
+    }
+    else
+    {
+        <text>
+            @{
+                ViewData["EmptyMessage"] = L.T("Please select a Program and click Apply Filters to generate the report.");
+                ViewData["EmptyIcon"] = "bi-book";
+            }
+            @await Html.PartialAsync("Partials/_ReportEmptyState")
+        </text>
+    }
+</div>
+
+<style type="text/css" media="print">
+    /* Specific Column Widths for Courses By Program */
+    .reports-page table.print-report-table th:nth-child(1), .reports-page table.print-report-table td:nth-child(1) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(2), .reports-page table.print-report-table td:nth-child(2) { width: 30%; font-weight: 500 !important; }
+    .reports-page table.print-report-table th:nth-child(3), .reports-page table.print-report-table td:nth-child(3) { width: 6%; text-align: center !important; }
+    .reports-page table.print-report-table th:nth-child(4), .reports-page table.print-report-table td:nth-child(4) { width: 10%; }
+    .reports-page table.print-report-table th:nth-child(5), .reports-page table.print-report-table td:nth-child(5) { width: 8%; }
+    .reports-page table.print-report-table th:nth-child(6), .reports-page table.print-report-table td:nth-child(6) { width: 11%; }
+    .reports-page table.print-report-table th:nth-child(7), .reports-page table.print-report-table td:nth-child(7) { width: 12%; }
+    .reports-page table.print-report-table th:nth-child(8), .reports-page table.print-report-table td:nth-child(8) { width: 13%; }
+</style>

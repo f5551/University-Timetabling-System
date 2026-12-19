@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071120"/>
+      <stop offset="55%" stop-color="#0a1628"/>
+      <stop offset="100%" stop-color="#13294b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5b800"/>
+      <stop offset="100%" stop-color="#ffd54f"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="340" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="18" fill="url(#grid)"/>
+
+  <!-- Decorative glow -->
+  <circle cx="1060" cy="60" r="140" fill="#f5b800" fill-opacity="0.08"/>
+  <circle cx="140" cy="300" r="120" fill="#3b82f6" fill-opacity="0.10"/>
+
+  <!-- Left Accent Bar -->
+  <rect x="44" y="48" width="6" height="244" rx="3" fill="url(#gold)"/>
+
+  <!-- Top Pill -->
+  <rect x="74" y="48" width="280" height="30" rx="15" fill="#f5b800" fill-opacity="0.14" stroke="#f5b800" stroke-opacity="0.5"/>
+  <text x="214" y="68" text-anchor="middle" fill="#ffd54f" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.8">ENTERPRISE ACADEMIC SCHEDULING</text>
+
+  <!-- Main Titles -->
+  <text x="74" y="132" fill="#ffffff" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="40" font-weight="800">University Timetabling System</text>
+  <text x="74" y="176" fill="#ffd54f" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="26" font-weight="700">نظام جدولة المحاضرات والجداول الجامعية الذكي (UTS)</text>
+  <text x="74" y="214" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="16">Automated 3-Pass Scheduling Engine · Lab Subgroup Splitting · Multi-Stage Approval Workflow · Bilingual (AR / EN)</text>
+
+  <!-- Tech Stack Badges -->
+  <g transform="translate(74, 242)" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="138" height="34" rx="8" fill="#1e293b" stroke="#334155"/>
+    <text x="69" y="22" text-anchor="middle" fill="#e2e8f0">.NET 8 / C# 12</text>
+
+    <rect x="150" y="0" width="166" height="34" rx="8" fill="#1e293b" stroke="#334155"/>
+    <text x="233" y="22" text-anchor="middle" fill="#e2e8f0">ASP.NET Core MVC</text>
+
+    <rect x="328" y="0" width="152" height="34" rx="8" fill="#1e293b" stroke="#334155"/>
+    <text x="404" y="22" text-anchor="middle" fill="#e2e8f0">EF Core 8 + SQL</text>
+
+    <rect x="492" y="0" width="158" height="34" rx="8" fill="#1e293b" stroke="#334155"/>
+    <text x="571" y="22" text-anchor="middle" fill="#e2e8f0">Clean Architecture</text>
+
+    <rect x="662" y="0" width="186" height="34" rx="8" fill="#7f1d1d" fill-opacity="0.55" stroke="#ef4444" stroke-opacity="0.6"/>
+    <text x="755" y="22" text-anchor="middle" fill="#fecaca">All Rights Reserved</text>
+  </g>
+
+  <!-- Right Calendar / Grid Icon Graphic -->
+  <g transform="translate(970, 88)">
+    <rect x="0" y="0" width="170" height="164" rx="16" fill="#0f223d" stroke="#f5b800" stroke-opacity="0.45" stroke-width="2"/>
+    <rect x="0" y="0" width="170" height="38" rx="16" fill="#f5b800"/>
+    <rect x="0" y="22" width="170" height="16" fill="#f5b800"/>
+    <circle cx="28" cy="19" r="5" fill="#0a1628"/>
+    <circle cx="85" cy="19" r="5" fill="#0a1628"/>
+    <circle cx="142" cy="19" r="5" fill="#0a1628"/>
+    <!-- Timetable blocks -->
+    <rect x="16" y="52" width="42" height="24" rx="5" fill="#38bdf8" fill-opacity="0.85"/>
+    <rect x="64" y="52" width="42" height="24" rx="5" fill="#1e3a5f"/>
+    <rect x="112" y="52" width="42" height="24" rx="5" fill="#f5b800" fill-opacity="0.85"/>
+    <rect x="16" y="84" width="42" height="24" rx="5" fill="#1e3a5f"/>
+    <rect x="64" y="84" width="90" height="24" rx="5" fill="#34d399" fill-opacity="0.85"/>
+    <rect x="16" y="116" width="90" height="28" rx="5" fill="#a78bfa" fill-opacity="0.85"/>
+    <rect x="112" y="116" width="42" height="28" rx="5" fill="#1e3a5f"/>
+  </g>
+</svg>

@@ -1,0 +1,92 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-secondary d-flex align-items-center">
+            <span class="bg-secondary text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-people"></i></span>
+            @L.T("Roles & Permissions")
+        </h2>
+        <p class="lead text-secondary mb-5">The system utilizes a secure Role-Based Access Control (RBAC) model to ensure data privacy and enforce proper, structured workflow execution across departments.</p>
+
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Default Roles Overview")</h4>
+                <div class="row g-4 mb-5">
+                    
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-shield-lock-fill text-dark fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">@L.T("System Admin")</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">Full system control. Configures users, global settings, and foundational academic data.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-briefcase-fill text-primary fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">@L.T("Academic Coordinator")</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">The builder. Responsible for drafting, generating, and manual editing of timetables.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all border-bottom border-success border-4">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-patch-check-fill text-success fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">Dean / Head / Quality</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">The reviewers. They monitor Approval Queues to validate and sign-off on generated timetables.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-person-lines-fill text-info fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">@L.T("Instructor")</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">Can view their own specific schedules, assigned rooms, and workload once officially published.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-journal-bookmark-fill text-warning fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">@L.T("Program Officer")</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">Manages academic structure: adding new courses, assigning instructors, and updating student groups.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 bg-light rounded-4 p-3 hover-elevate transition-all border-bottom border-secondary border-4">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-eye-fill text-secondary fs-3 me-3"></i>
+                                <h6 class="fw-bold text-dark mb-0">@L.T("Viewer")</h6>
+                            </div>
+                            <p class="text-secondary small mb-0">General read-only access based on specific assigned permissions. Cannot modify data.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Permissions Matrix")</h4>
+                <div class="alert alert-secondary mt-2 d-flex align-items-start border-0 border-start border-secondary border-4 rounded shadow-sm">
+                    <i class="bi bi-grid-3x3-gap-fill fs-3 text-secondary me-3"></i>
+                    <div>
+                        <h6 class="alert-heading fw-bold mb-1">@L.T("Granular Control")</h6>
+                        <p class="mb-0 text-dark">System Administrators can heavily customize exactly which permissions belong to which role via the <code>Users & Roles</code> interface. Each permission controls a highly specific action (e.g., separating the ability to <code>Timetables.Create</code> from the ability to <code>Timetables.Approve</code>).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-success rounded-pill px-4" onclick="goToTab('tab-approval')"><i class="bi bi-check-all me-2"></i>@L.T("Approval Workflow")</button>
+        </div>
+    </div>
+</div>

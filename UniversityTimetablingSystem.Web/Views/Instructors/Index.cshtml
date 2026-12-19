@@ -1,0 +1,715 @@
+@model EntityReportSummary
+@{
+  ViewData["Title"] = L.T("Instructors");
+  var perms = UniversityTimetablingSystem.Web.ViewModels.CurrentUserPermissionsViewModel.FromPrincipal(User);
+  var canManage = perms.CanManageConfiguration;
+  var depts = (IEnumerable<dynamic>?)ViewBag.Departments ?? Enumerable.Empty<dynamic>();
+  var colleges = (IEnumerable<dynamic>?)ViewBag.Colleges ?? Enumerable.Empty<dynamic>();
+  var slots = ViewBag.TimeSlots as List<UniversityTimetablingSystem.Domain.Entities.TimeSlot> ?? new();
+  var days = ViewBag.Days as List<UniversityTimetablingSystem.Domain.Enums.DayOfWeekEnum> ?? new();
+  int Pi(string k, EntityReportRow r) { return int.TryParse(r.Extras.GetValueOrDefault(k, "0"), out var n) ? n : 0; }
+  var missingAvail = Model.Rows.Count(r => r.Issues.Any(i => i.Contains("availability", StringComparison.OrdinalIgnoreCase)));
+  var overloaded = Model.Rows.Count(r => Pi("WeeklyLoad", r) > Pi("MaxLoad", r) && Pi("MaxLoad", r) > 0);
+  var noCourses = Model.Rows.Count(r => r.CoursesCount == 0);
+
+  var q = (string?)ViewBag.Q;
+  var selStatus = (string?)ViewBag.SelectedStatus;
+  var selActive = (string?)ViewBag.SelectedActive;
+  var selDepartmentId = (int?)ViewBag.SelectedDepartmentId;
+  var onlyIssues = (bool)(ViewBag.OnlyIssues ?? false);
+
+  var rows = Model.Rows.AsEnumerable();
+  if (!string.IsNullOrWhiteSpace(q)) rows = rows.Where(r => (r.Code + " " + r.NameEn + " " + r.NameAr + " " + r.ParentEn).Contains(q, StringComparison.OrdinalIgnoreCase));
+  if (!string.IsNullOrWhiteSpace(selStatus)) rows = rows.Where(r => string.Equals(r.Status, selStatus, StringComparison.OrdinalIgnoreCase));
+  if (selActive == "true") rows = rows.Where(r => r.IsActive);
+  if (selActive == "false") rows = rows.Where(r => !r.IsActive);
+  if (onlyIssues) rows = rows.Where(r => r.IssuesCount > 0 || r.ConflictsCount > 0);
+  if (selDepartmentId.HasValue && selDepartmentId.Value > 0)
+  {
+      var dept = depts.FirstOrDefault(d => (int)d.Id == selDepartmentId.Value);
+      if (dept != null) { string nameEn = dept.NameEn; rows = rows.Where(r => r.ParentEn != null && r.ParentEn.Trim().Equals(nameEn.Trim(), StringComparison.OrdinalIgnoreCase)); }
+  }
+  var visible = rows.ToList();
+
+  var currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+  var canUnlink = await PermissionService.HasPermissionAsync(currentUserId, "Instructors.Unlink");
+}
+<div class="page-header">
+  <div><h1 class="page-title"><i class="bi bi-person-badge text-warning"></i> @L.T("Instructors")</h1>
+    <div class="page-subtitle">@L.T("Faculty members")</div></div>
+  <div class="d-flex gap-2">
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#inviteInstructorModal">
+        <i class="bi bi-person-plus"></i> @L.T("Invite Instructor")
+      </button>
+      @if(canManage) { <button type="button" class="btn btn-accent btn-add-entity" data-bs-toggle="modal" data-bs-target="#instructorModal" data-form="instructorForm">
+        <i class="bi bi-plus-lg"></i> @L.T("Add Instructor (Manual)")
+      </button> }
+  </div>
+</div>
+
+<div class="readiness-grid mb-3">
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-person-badge"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Total Instructors")</div><div class="kpi-value">@Model.Total</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-warning"><i class="bi bi-clock-history"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Missing Availability")</div><div class="kpi-value">@missingAvail</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon kpi-icon-danger"><i class="bi bi-fire"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("Overloaded")</div><div class="kpi-value">@overloaded</div></div></div>
+  <div class="kpi-card"><div class="kpi-icon"><i class="bi bi-journal-x"></i></div><div class="kpi-body"><div class="kpi-label">@L.T("No Courses")</div><div class="kpi-value">@noCourses</div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Search")</label>
+        <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" name="q" value="@q" placeholder="@L.T("Code, name...")" /></div></div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">@L.T("Department")</label>
+        <select class="form-select form-select-sm" name="departmentId">
+          <option value="">@L.T("All departments")</option>
+          @foreach (var d in depts) {
+            <option value="@d.Id" selected="@(selDepartmentId == (int)d.Id)">@d.NameEn (@d.Code)</option>
+          }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Status")</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">@L.T("All status")</option>
+          @foreach (var st in new[] { "Ready", "Has Conflicts", "Incomplete Schedule", "Needs Data", "Inactive" }) {
+            <option value="@st" selected="@(string.Equals(selStatus, st, StringComparison.OrdinalIgnoreCase))">@L.T(st)</option>
+          }
+        </select></div>
+      <div class="col-md-2"><label class="form-label small text-muted mb-1">@L.T("Active")</label>
+        <select class="form-select form-select-sm" name="active">
+          <option value="">@L.T("All")</option>
+          <option value="true" selected="@(selActive=="true")">@L.T("Active only")</option>
+          <option value="false" selected="@(selActive=="false")">@L.T("Inactive only")</option>
+        </select></div>
+      <div class="col-md-1">
+        <label class="form-check d-flex align-items-center small mt-3 ms-1">
+          <input class="form-check-input me-2" type="checkbox" name="onlyIssues" value="true" @(onlyIssues ? "checked" : "") />
+          @L.T("Issues")
+        </label></div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" title="@L.T("Apply")"><i class="bi bi-funnel"></i></button>
+        <a class="btn btn-soft btn-sm" asp-action="Index" title="@L.T("Reset")"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive"><table class="table modern-table mb-0 align-middle">
+    <thead><tr>
+      <th style="width:32px"></th><th>@L.T("Instructor")</th><th>@L.T("Rank")</th><th>@L.T("Department")</th><th>@L.T("Email")</th>
+      <th class="text-center">@L.T("Load")</th><th class="text-center">@L.T("Max")</th>
+      <th>@L.T("Status")</th><th class="text-end">@L.T("Actions")</th>
+    </tr></thead>
+    <tbody>
+      @if (!visible.Any()) { <tr><td colspan="9"><div class="empty-state"><div class="empty-icon"><i class="bi bi-person-badge"></i></div><div class="empty-title">@L.T("No instructors match your filters")</div></div></td></tr> }
+      @foreach (var r in visible) {
+        var st = r.Status.Replace(" ", "").ToLower();
+        var load = Pi("WeeklyLoad", r); var max = Pi("MaxLoad", r);
+        var loadCls = max > 0 && load > max ? "text-danger fw-semibold" : "";
+        <tr class="row-main" data-id="@r.Id">
+          <td><button type="button" class="btn btn-sm btn-link p-0 toggle-btn" data-id="@r.Id" data-url="/Instructors/DetailsPanel/@r.Id"><i class="bi bi-chevron-down"></i></button></td>
+          <td><div class="college-cell"><div class="college-name">@r.NameEn</div><div class="college-name-ar text-muted">@r.NameAr</div><span class="code-badge"><i class="bi bi-hash"></i>@r.Code</span></div></td>
+          <td><span class="badge-soft">@r.Extras.GetValueOrDefault("Title", "--")</span></td>
+          <td class="small">@r.ParentEn</td>
+          <td class="small text-muted">@r.Extras.GetValueOrDefault("Email", "--")</td>
+          <td class="text-center"><span class="@loadCls">@L.FormatHours(load)</span></td>
+          <td class="text-center text-muted">@L.FormatHours(max)</td>
+          <td>
+            <span class="badge-status badge-@st">@L.T(r.Status)</span>
+            @if (r.Extras.GetValueOrDefault("ProfileStatus") == "PendingApproval") { <span class="badge-status badge-warning ms-1"><i class="bi bi-clock-history"></i> @L.T("Pending Review")</span> }
+            else if (r.Extras.GetValueOrDefault("ProfileStatus") == "NotEntered") { <span class="badge-status badge-muted ms-1">@L.T("No Profile")</span> }
+            @if (!r.IsActive) { <span class="badge-status badge-muted ms-1">@L.T("Inactive")</span> }
+          </td>
+          <td class="text-end text-nowrap">
+            @if (r.Extras.GetValueOrDefault("ProfileStatus") == "PendingApproval") {
+                <a href="/Instructors/ReviewSubmission/@r.Id" class="btn btn-sm btn-accent" data-bs-toggle="tooltip" title="@L.T("Review Profile Submission")"><i class="bi bi-person-check"></i> @L.T("Review")</a>
+            } else {
+                <a href="/Instructors/ReviewSubmission/@r.Id" class="btn btn-sm btn-soft-primary" data-bs-toggle="tooltip" title="@L.T("Review Profile Submission")"><i class="bi bi-journal-text"></i> @L.T("Review")</a>
+            }
+            <button type="button" class="btn btn-sm btn-soft toggle-btn" data-id="@r.Id" data-url="/Instructors/DetailsPanel/@r.Id" data-bs-toggle="tooltip" title="@L.T("View")"><i class="bi bi-eye"></i></button>
+            <button type="button" class="btn btn-sm btn-soft btn-availability" data-id="@r.Id" data-name="@r.NameEn" data-bs-toggle="tooltip" title="@L.T("Availability")"><i class="bi bi-calendar-week"></i></button>
+            <button type="button" class="btn btn-sm btn-soft btn-edit-instructor" data-id="@r.Id" data-form="instructorForm" data-modal="#instructorModal" data-get-url="/Instructors/Get/@r.Id" data-bs-toggle="tooltip" title="@L.T("Edit")"><i class="bi bi-pencil"></i></button>
+            <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T(r.IsActive ? "Deactivate" : "Activate") @r.NameEn?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft" data-bs-toggle="tooltip" title="@L.T(r.IsActive ? "Deactivate" : "Activate")"><i class="bi bi-power"></i></button></form>
+            @if(canUnlink) {
+            <button type="button" class="btn btn-sm btn-soft-warning btn-unlink" data-info-url="/Instructors/UnlinkInfo/@r.Id" data-confirm-url="/Instructors/ConfirmUnlink/@r.Id" data-bs-toggle="tooltip" title="@L.T("Unlink Data")"><i class="bi bi-link-45deg"></i></button>
+            }
+            @if (r.CanDelete) { <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline" onsubmit="return confirm('@L.T("Delete") @r.NameEn?');">@Html.AntiForgeryToken()<button class="btn btn-sm btn-soft-danger" data-bs-toggle="tooltip" title="@L.T("Delete")"><i class="bi bi-trash"></i></button></form> }
+            else {
+              <button class="btn btn-sm btn-soft-danger" disabled data-bs-toggle="tooltip" title="@L.T("Has linked data -- cannot delete.")"><i class="bi bi-trash"></i></button>
+            }
+          </td>
+        </tr>
+        <tr class="row-detail d-none" data-id="@r.Id"><td colspan="9" class="p-0"><div class="detail-target"></div></td></tr>
+      }
+    </tbody>
+  </table></div>
+</div>
+
+<div class="modal fade" id="instructorModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <form asp-action="Save" method="post" id="instructorForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()<input type="hidden" name="Id" />
+      <div class="modal-header pb-0 border-bottom-0">
+        <div><h5 class="modal-title"><i class="bi bi-person-badge"></i> <span class="lbl-add">@L.T("Add Instructor")</span><span class="lbl-edit d-none">@L.T("Edit Instructor")</span></h5>
+          <div class="text-muted small">@L.T("Faculty member complete details.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      
+      <div class="modal-header pt-3 border-bottom pb-3">
+        <ul class="nav nav-pills nav-fill mb-0 w-100 wizard-steps" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active rounded-pill fw-semibold" data-bs-target="#tabBasic" type="button" role="tab" disabled>1. @L.T("Basic Info")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" data-bs-target="#tabAcademic" type="button" role="tab" disabled>2. @L.T("Academic Profile")</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link rounded-pill fw-semibold" data-bs-target="#tabAvail" type="button" role="tab" disabled>3. @L.T("Availability")</button></li>
+        </ul>
+      </div>
+
+      <div class="modal-body bg-light">
+        <div class="tab-content">
+          <!-- Tab 1: Basic Info -->
+          <div class="tab-pane fade show active" id="tabBasic" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label class="form-label">@L.T("Code") <span class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <input class="form-control text-uppercase" name="Code" id="instructorCodeInput" maxlength="30" required data-uppercase-no-space data-allow-dash placeholder="INS-001" />
+                    <button class="btn btn-outline-secondary" type="button" onclick="generateInstructorCode()" title="@L.T("Auto Generate")"><i class="bi bi-magic"></i></button>
+                    <div class="invalid-feedback">@L.T("Required.")</div>
+                  </div>
+                </div>
+                <div class="col-md-6"><label class="form-label">@L.T("English Name") <span class="text-danger">*</span></label>
+                  <input class="form-control" name="NameEn" maxlength="150" required /><div class="invalid-feedback">@L.T("Required.")</div></div>
+                <div class="col-md-3"><label class="form-label">@L.T("Status")</label>
+                  <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="IsActive" value="true" checked />
+                    <input type="hidden" name="IsActive" value="false" /><label class="form-check-label">@L.T("Active")</label></div></div>
+                <div class="col-md-6"><label class="form-label">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+                  <input class="form-control" name="NameAr" maxlength="150" dir="rtl" required /><div class="invalid-feedback">@L.T("Required.")</div></div>
+                <div class="col-md-3"><label class="form-label">@L.T("Primary Department") <span class="text-danger">*</span></label>
+                  <select class="form-select" name="DepartmentId" id="modalPrimaryDeptSelect" required><option value="">-- @L.T("Select") --</option>
+                    @foreach (var d in depts) { <option value="@d.Id">@d.NameEn (@d.Code)</option> }
+                  </select><div class="invalid-feedback">@L.T("Required.")</div></div>
+                <div class="col-md-3"><label class="form-label">@L.T("Instructor Type") <span class="text-danger">*</span></label>
+                  <select class="form-select" name="Type" id="instructorTypeSelect" required>
+                    <option value="0" selected>@L.T("Fixed")</option>
+                    <option value="1">@L.T("Contracted")</option>
+                  </select>
+                </div>
+                <div class="col-md-3"><label class="form-label">@L.T("Scientific Qualification")</label>
+                  <select class="form-select" name="AcademicQualification">
+                    <option value="">-- @L.T("Select") --</option>
+                    <option value="0">@L.T("Bachelor")</option>
+                    <option value="1">@L.T("Master")</option>
+                    <option value="2">@L.T("PhD")</option>
+                  </select>
+                </div>
+                <div class="col-md-3"><label class="form-label">@L.T("Email")</label>
+                  <input type="email" class="form-control" name="Email" maxlength="150" placeholder="name@university.edu" /><div class="invalid-feedback">@L.T("Please enter a valid email.")</div></div>
+                <div class="col-md-3"><label class="form-label">@L.T("Phone")</label>
+                  <input class="form-control" name="Phone" maxlength="50" /></div>
+                <div class="col-md-3"><label class="form-label">@L.T("Max Hours / Week")</label>
+                  <input type="number" min="1" max="40" class="form-control" name="MaxHoursPerWeek" value="20" data-arabic-digits /><div class="invalid-feedback">@L.T("Between 1 and 40.")</div></div>
+              </div>
+            </div></div>
+          </div>
+
+          <!-- Tab 2: Academic Profile -->
+          <div class="tab-pane fade" id="tabAcademic" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100"><div class="card-body p-2">
+                  <h6 class="card-title text-primary"><i class="bi bi-bank"></i> @L.T("Colleges")</h6>
+                  <div id="modalCollegesContainer" class="list-group list-group-flush border rounded" style="max-height: 150px; overflow-y: auto;">
+                    @foreach (var c in colleges) {
+                      <label class="list-group-item d-flex gap-2 border-0 border-bottom p-2">
+                        <input class="form-check-input m-college-cb" type="checkbox" name="CollegeIds" value="@c.Id" style="transform: scale(1.1);">
+                        <span><strong style="font-size: 0.9rem;">@c.NameEn</strong></span>
+                      </label>
+                    }
+                  </div>
+                </div></div>
+              </div>
+              <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100"><div class="card-body p-2">
+                  <h6 class="card-title text-primary"><i class="bi bi-building"></i> @L.T("Departments")</h6>
+                  <div id="modalDeptsContainer" class="list-group list-group-flush border rounded" style="max-height: 150px; overflow-y: auto;">
+                    <div class="text-muted small p-3 text-center">@L.T("Select a college first.")</div>
+                  </div>
+                </div></div>
+              </div>
+              <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100"><div class="card-body p-2">
+                  <h6 class="card-title text-primary"><i class="bi bi-mortarboard"></i> @L.T("Programs")</h6>
+                  <div id="modalProgramsContainer" class="list-group list-group-flush border rounded" style="max-height: 200px; overflow-y: auto;">
+                    <div class="text-muted small p-3 text-center">@L.T("Select a department first.")</div>
+                  </div>
+                </div></div>
+              </div>
+              <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100"><div class="card-body p-2">
+                  <h6 class="card-title text-primary"><i class="bi bi-journal-text"></i> @L.T("Courses")</h6>
+                  <div id="modalCoursesContainer" class="list-group list-group-flush border rounded" style="max-height: 200px; overflow-y: auto;">
+                    <div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>
+                  </div>
+                </div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Availability -->
+          <div class="tab-pane fade" id="tabAvail" role="tabpanel">
+            <div class="card shadow-sm border-0"><div class="card-body p-0">
+              <div class="p-3 bg-soft-primary border-bottom d-flex justify-content-between align-items-center">
+                  <span class="text-primary small"><i class="bi bi-info-circle"></i> @L.T("Default times (8am - 4pm) are auto-selected for Fixed instructors.")</span>
+                  <button type="button" class="btn btn-sm btn-outline-primary" id="btnClearAvail">@L.T("Clear All")</button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-bordered text-center align-middle mb-0 m-avail-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>@L.T("Day \\ Time")</th>
+                            @foreach(var s in slots) { <th>@s.Name<br/><small class="text-muted">@s.StartTime.ToString(@"hh\:mm")</small></th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach(var d in days) {
+                            <tr>
+                                <td class="fw-bold bg-light">@L.T(d.ToString())</td>
+                                @foreach(var s in slots) {
+                                    <td class="m-avail-cell" data-val="@((int)d)_@s.Id" data-start="@s.StartTime.ToString(@"hhmm")">
+                                        <input type="checkbox" class="d-none avail-input-cb" name="AvailabilityCells" value="@((int)d)_@s.Id" />
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+              </div>
+            </div></div>
+          </div>
+
+        </div>
+      </div>
+      <div class="modal-footer bg-white border-top">
+        <button type="button" class="btn btn-soft me-auto" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="button" class="btn btn-outline-secondary d-none" id="btnPrevStep">@L.T("Previous")</button>
+        <button type="button" class="btn btn-primary" id="btnNextStep">@L.T("Next")</button>
+        <button type="submit" class="btn btn-accent btn-save d-none" id="btnSaveInstructor"><span class="btn-text"><i class="bi bi-check2"></i> @L.T("Save Instructor")</span><span class="btn-loading d-none"><span class="spinner-border spinner-border-sm"></span> @L.T("Saving...")</span></button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+<!-- ============== Invite Instructor Modal ============== -->
+<div class="modal fade" id="inviteInstructorModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+    <form asp-action="InviteInstructor" method="post" id="inviteInstructorForm" class="entity-form" novalidate>
+      @Html.AntiForgeryToken()
+      <div class="modal-header">
+        <div><h5 class="modal-title"><i class="bi bi-person-plus text-primary"></i> @L.T("Invite Instructor")</h5>
+          <div class="text-muted small">@L.T("Create an account for an instructor to fill out their own profile.")</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-4"><label class="form-label">@L.T("Code") <span class="text-danger">*</span></label>
+            <input class="form-control text-uppercase" name="Code" maxlength="30" required data-uppercase-no-space data-allow-dash placeholder="INS-001" /><div class="invalid-feedback">@L.T("Required.")</div></div>
+          <div class="col-md-4"><label class="form-label">@L.T("English Name") <span class="text-danger">*</span></label>
+            <input class="form-control" name="NameEn" maxlength="150" required placeholder="John Doe" /><div class="invalid-feedback">@L.T("Required.")</div></div>
+          <div class="col-md-4"><label class="form-label">@L.T("Arabic Name") <span class="text-danger">*</span></label>
+            <input class="form-control" name="NameAr" maxlength="150" dir="rtl" required placeholder="جون دو" /><div class="invalid-feedback">@L.T("Required.")</div></div>
+            
+          <div class="col-md-12"><hr class="my-2"/></div>
+          <div class="col-12"><h6 class="mb-2"><i class="bi bi-person-lock text-primary"></i> @L.T("Account Credentials")</h6></div>
+          
+          <div class="col-md-4"><label class="form-label">@L.T("Email")</label>
+            <input type="email" class="form-control" name="Email" maxlength="150" placeholder="name@university.edu" /></div>
+          <div class="col-md-4"><label class="form-label">@L.T("Username") <span class="text-danger">*</span></label>
+            <input class="form-control" name="Username" maxlength="100" required placeholder="@L.T("Unique username")" />
+            <div class="invalid-feedback">@L.T("Required.")</div></div>
+          <div class="col-md-4"><label class="form-label">@L.T("Password") <span class="text-danger">*</span></label>
+            <input type="password" class="form-control" name="Password" required minlength="6" maxlength="100" placeholder="@L.T("Minimum 6 characters")" />
+            <div class="invalid-feedback">@L.T("Required (min 6 characters).")</div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-bs-dismiss="modal">@L.T("Cancel")</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> @L.T("Create & Invite")</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+<!-- ============== Instructor Availability Modal ============== -->
+<div class="modal fade" id="availabilityModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title"><i class="bi bi-calendar-week"></i> @L.T("Instructor Availability --") <span id="availInstructorName" class="text-warning"></span></h5>
+          <div class="text-muted small">@L.T("Mark the time slots when this instructor is available to teach.")</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="availabilityBody">
+        <div class="text-muted small p-3"><span class="spinner-border spinner-border-sm me-2"></span>@L.T("Loading...")</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+    .m-avail-cell { cursor: pointer; transition: all 0.15s ease-in-out; }
+    .m-avail-cell:hover { background-color: var(--color-primary-soft); }
+    .m-avail-cell.selected { background-color: var(--color-primary); position: relative; }
+    .m-avail-cell.selected::after { content: '\F26A'; font-family: 'bootstrap-icons'; color: white; font-size: 1.2rem; }
+</style>
+
+@section Scripts {
+<script src="~/js/entity-modal.js" asp-append-version="true"></script>
+<script>
+(function(){
+  // Wizard Logic
+  const form = document.getElementById('instructorForm');
+  const tabs = [
+      new bootstrap.Tab(document.querySelector('[data-bs-target="#tabBasic"]')),
+      new bootstrap.Tab(document.querySelector('[data-bs-target="#tabAcademic"]')),
+      new bootstrap.Tab(document.querySelector('[data-bs-target="#tabAvail"]'))
+  ];
+  let currentStep = 0;
+  const btnPrev = document.getElementById('btnPrevStep');
+  const btnNext = document.getElementById('btnNextStep');
+  const btnSave = document.getElementById('btnSaveInstructor');
+
+  function updateWizard() {
+      tabs[currentStep].show();
+      btnPrev.classList.toggle('d-none', currentStep === 0);
+      btnNext.classList.toggle('d-none', currentStep === 2);
+      btnSave.classList.toggle('d-none', currentStep !== 2);
+  }
+
+  if(btnNext) {
+    btnNext.addEventListener('click', () => {
+        // Validate current step
+        const currentPane = document.querySelectorAll('.tab-pane')[currentStep];
+        const inputs = currentPane.querySelectorAll('input[required], select[required], textarea[required]');
+        let isValid = true;
+        inputs.forEach(inp => {
+            if (!inp.checkValidity()) {
+                isValid = false;
+                inp.classList.add('is-invalid');
+            } else {
+                inp.classList.remove('is-invalid');
+            }
+        });
+        if (isValid) {
+            currentStep++;
+            updateWizard();
+        } else {
+            form.classList.add('was-validated');
+        }
+    });
+  }
+
+  if(btnPrev) {
+    btnPrev.addEventListener('click', () => {
+        currentStep--;
+        updateWizard();
+    });
+  }
+
+  // Dynamic Modal Logic
+  const primaryDeptSelect = document.getElementById('modalPrimaryDeptSelect');
+  const typeSelect = document.getElementById('instructorTypeSelect');
+  
+  const deptsContainer = document.getElementById('modalDeptsContainer');
+  const progsContainer = document.getElementById('modalProgramsContainer');
+  const coursesContainer = document.getElementById('modalCoursesContainer');
+
+  async function loadDepartments() {
+      const selectedColleges = Array.from(document.querySelectorAll('.m-college-cb:checked')).map(c => parseInt(c.value));
+      if (selectedColleges.length === 0) {
+          deptsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a college first.")</div>';
+          progsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a department first.")</div>';
+          coursesContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>';
+          return;
+      }
+      deptsContainer.innerHTML = '<div class="text-center p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>';
+      try {
+          const res = await fetch('/Instructors/GetDepartmentsByColleges', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selectedColleges) });
+          const depts = await res.json();
+          deptsContainer.innerHTML = depts.length === 0 ? '<div class="p-3 small text-muted">@L.T("No departments found.")</div>' :
+              depts.map(d => `
+                  <label class="list-group-item d-flex gap-2 border-0 border-bottom">
+                      <input class="form-check-input m-dept-cb" type="checkbox" name="DepartmentIds" value="${d.id}" style="transform: scale(1.2);">
+                      <span><strong>${d.nameEn}</strong> <small class="text-muted">(${d.code})</small></span>
+                  </label>`).join('');
+          document.querySelectorAll('.m-dept-cb').forEach(cb => cb.addEventListener('change', loadPrograms));
+      } catch (e) {
+          deptsContainer.innerHTML = '<div class="p-3 text-danger">@L.T("Error loading departments.")</div>';
+      }
+  }
+
+  async function loadPrograms() {
+      const selectedDepts = Array.from(document.querySelectorAll('.m-dept-cb:checked')).map(c => parseInt(c.value));
+      if (selectedDepts.length === 0) {
+          progsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a department first.")</div>';
+          coursesContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>';
+          return;
+      }
+      progsContainer.innerHTML = '<div class="text-center p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>';
+      try {
+          const res = await fetch('/Instructors/GetProgramsByDepartments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selectedDepts) });
+          const progs = await res.json();
+          progsContainer.innerHTML = progs.length === 0 ? '<div class="p-3 small text-muted">@L.T("No programs found.")</div>' :
+              progs.map(p => `
+                  <label class="list-group-item d-flex gap-2 border-0 border-bottom">
+                      <input class="form-check-input m-prog-cb" type="checkbox" name="ProgramIds" value="${p.id}" style="transform: scale(1.2);">
+                      <span><strong>${p.nameEn}</strong> <small class="text-muted">(${p.code})</small></span>
+                  </label>`).join('');
+          document.querySelectorAll('.m-prog-cb').forEach(cb => cb.addEventListener('change', loadCourses));
+      } catch (e) {
+          progsContainer.innerHTML = '<div class="p-3 text-danger">@L.T("Error loading programs.")</div>';
+      }
+  }
+
+  async function loadCourses() {
+      const selectedProgs = Array.from(document.querySelectorAll('.m-prog-cb:checked')).map(c => parseInt(c.value));
+      if (selectedProgs.length === 0) {
+          coursesContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>';
+          return;
+      }
+      coursesContainer.innerHTML = '<div class="text-center p-3"><span class="spinner-border spinner-border-sm"></span> @L.T("Loading...")</div>';
+      try {
+          const res = await fetch('/Instructors/GetCourses', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(selectedProgs)
+          });
+          const courses = await res.json();
+          coursesContainer.innerHTML = courses.length === 0 ? '<div class="p-3 small text-muted">@L.T("No courses found.")</div>' :
+              courses.map(c => {
+                  const typeBadge = c.type === 0 
+                      ? '<span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1"><i class="bi bi-book me-1"></i>@L.T("Theory")</span>' 
+                      : c.type === 1 
+                      ? '<span class="badge bg-success bg-opacity-10 text-success px-2 py-1"><i class="bi bi-pc-display me-1"></i>@L.T("Lab")</span>' 
+                      : '<span class="badge bg-warning bg-opacity-10 text-warning px-2 py-1"><i class="bi bi-diagram-3 me-1"></i>@L.T("Mixed")</span>';
+                      
+                  return `
+                  <label class="list-group-item d-flex gap-3 align-items-center p-3 hover-shadow-sm transition-all border-bottom border-light" style="cursor: pointer;">
+                      <input class="form-check-input flex-shrink-0 mt-0" type="checkbox" name="CourseIds" value="${c.id}" style="font-size: 1.5em;">
+                      <div class="d-flex flex-column w-100">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                              <strong class="fs-6 text-dark">${c.nameEn} <span class="badge bg-light text-dark border ms-2">${c.code}</span></strong>
+                              ${typeBadge}
+                          </div>
+                          <div class="text-muted small mb-2" dir="rtl" style="font-family: 'Cairo', sans-serif; font-size: 0.9em;">${c.nameAr}</div>
+                          <div class="d-flex align-items-center text-secondary small gap-3 flex-wrap">
+                              <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-calendar-event me-1"></i>@L.T("Sessions/Week"): <span class="fw-bold text-dark">${c.sessionsPerWeek}</span></div>
+                              <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-book me-1"></i>@L.T("Lecture Hours"): <span class="fw-bold text-dark">${c.lectureHours}</span></div>
+                              ${c.labHours > 0 ? `<div class="bg-light px-2 py-1 rounded border"><i class="bi bi-pc-display me-1"></i>@L.T("Lab Hours"): <span class="fw-bold text-dark">${c.labHours}</span></div>` : ''}
+                          </div>
+                      </div>
+                  </label>`;
+              }).join('');
+      } catch (e) {
+          coursesContainer.innerHTML = '<div class="p-3 text-danger">@L.T("Error loading courses.")</div>';
+      }
+  }
+
+  document.querySelectorAll('.m-college-cb').forEach(cb => cb.addEventListener('change', loadDepartments));
+
+  // Availability Logic
+  const cells = document.querySelectorAll('.m-avail-cell');
+  cells.forEach(c => {
+      c.addEventListener('click', function() {
+          this.classList.toggle('selected');
+          const cb = this.querySelector('.avail-input-cb');
+          cb.checked = this.classList.contains('selected');
+      });
+  });
+
+  const clearBtn = document.getElementById('btnClearAvail');
+  if(clearBtn) {
+    clearBtn.addEventListener('click', () => {
+        cells.forEach(c => { c.classList.remove('selected'); c.querySelector('.avail-input-cb').checked = false; });
+    });
+  }
+
+  if(typeSelect) {
+    typeSelect.addEventListener('change', function() {
+        if (this.value === "0") {
+            // Fixed - default 8 AM to 4 PM (0800 to 1600)
+            cells.forEach(c => {
+                const startStr = c.getAttribute('data-start');
+                const start = parseInt(startStr);
+                if (start >= 800 && start < 1600) {
+                    c.classList.add('selected');
+                    c.querySelector('.avail-input-cb').checked = true;
+                } else {
+                    c.classList.remove('selected');
+                    c.querySelector('.avail-input-cb').checked = false;
+                }
+            });
+        } else {
+            // Contracted - clear
+            cells.forEach(c => { c.classList.remove('selected'); c.querySelector('.avail-input-cb').checked = false; });
+        }
+    });
+  }
+
+  // Reset modal on open
+  document.getElementById('instructorModal').addEventListener('show.bs.modal', function (event) {
+      const button = event.relatedTarget;
+      if (button && button.classList.contains('btn-add-entity')) {
+          form.classList.remove('was-validated');
+          form.reset();
+          currentStep = 0;
+          updateWizard();
+          document.querySelectorAll('.m-college-cb').forEach(cb => cb.checked = false);
+          deptsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a college first.")</div>';
+          progsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a department first.")</div>';
+          coursesContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>';
+          if(typeSelect) typeSelect.dispatchEvent(new Event('change'));
+          document.querySelector('.lbl-add').classList.remove('d-none');
+          document.querySelector('.lbl-edit').classList.add('d-none');
+      }
+  });
+
+  // Edit Loading
+  document.addEventListener('click', async function(ev) {
+      var btn = ev.target.closest('.btn-edit-instructor');
+      if (!btn) return;
+      ev.preventDefault();
+      var id = btn.getAttribute('data-id');
+      var modalSel = btn.getAttribute('data-modal');
+      
+      form.classList.remove('was-validated');
+      form.reset();
+      currentStep = 0;
+      updateWizard();
+      form.querySelector('[name="Id"]').value = '';
+      document.querySelector('.lbl-add').classList.add('d-none');
+      document.querySelector('.lbl-edit').classList.remove('d-none');
+      
+      try {
+          const res = await fetch('/Instructors/Get/' + id, { credentials: 'same-origin' });
+          if (!res.ok) throw new Error();
+          const d = await res.json();
+          
+          Object.keys(d).forEach(function(k) {
+              if(['programIds', 'courseIds', 'availabilityCells', 'collegeIds', 'departmentIds'].includes(k)) return;
+              var els = form.querySelectorAll('[name="' + k + '"], [name="' + (k.charAt(0).toUpperCase() + k.slice(1)) + '"]');
+              els.forEach(el => {
+                  if (el.type === 'checkbox') el.checked = !!d[k];
+                  else if (el.value != d[k]) el.value = (d[k] === null || d[k] === undefined) ? '' : d[k];
+              });
+          });
+
+          // Check colleges
+          document.querySelectorAll('.m-college-cb').forEach(cb => {
+              cb.checked = d.collegeIds && d.collegeIds.includes(parseInt(cb.value));
+          });
+
+          if (d.collegeIds && d.collegeIds.length > 0) {
+              const deptsRes = await fetch('/Instructors/GetDepartmentsByColleges', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d.collegeIds) });
+              const depts = await deptsRes.json();
+              deptsContainer.innerHTML = depts.map(dp => `
+                  <label class="list-group-item d-flex gap-2 border-0 border-bottom">
+                      <input class="form-check-input m-dept-cb" type="checkbox" name="DepartmentIds" value="${Number(dp.id)}" ${d.departmentIds && d.departmentIds.includes(dp.id) ? 'checked' : ''} style="transform: scale(1.2);">
+                      <span><strong>${utsEscapeHtml(dp.nameEn)}</strong> <small class="text-muted">(${utsEscapeHtml(dp.code)})</small></span>
+                  </label>`).join('');
+              document.querySelectorAll('.m-dept-cb').forEach(cb => cb.addEventListener('change', loadPrograms));
+          } else deptsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a college first.")</div>';
+
+          if (d.departmentIds && d.departmentIds.length > 0) {
+              const progsRes = await fetch('/Instructors/GetProgramsByDepartments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d.departmentIds) });
+              const progs = await progsRes.json();
+              progsContainer.innerHTML = progs.map(p => `
+                  <label class="list-group-item d-flex gap-2 border-0 border-bottom">
+                      <input class="form-check-input m-prog-cb" type="checkbox" name="ProgramIds" value="${Number(p.id)}" ${d.programIds && d.programIds.includes(p.id) ? 'checked' : ''} style="transform: scale(1.2);">
+                      <span><strong>${utsEscapeHtml(p.nameEn)}</strong> <small class="text-muted">(${utsEscapeHtml(p.code)})</small></span>
+                  </label>`).join('');
+              document.querySelectorAll('.m-prog-cb').forEach(cb => cb.addEventListener('change', loadCourses));
+          } else progsContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select a department first.")</div>';
+
+          if (d.programIds && d.programIds.length > 0) {
+              const cRes = await fetch('/Instructors/GetCourses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d.programIds) });
+              const courses = await cRes.json();
+              coursesContainer.innerHTML = courses.map(c => {
+                  const typeBadge = c.type === 0 
+                      ? '<span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1"><i class="bi bi-book me-1"></i>@L.T("Theory")</span>' 
+                      : c.type === 1 
+                      ? '<span class="badge bg-success bg-opacity-10 text-success px-2 py-1"><i class="bi bi-pc-display me-1"></i>@L.T("Lab")</span>' 
+                      : '<span class="badge bg-warning bg-opacity-10 text-warning px-2 py-1"><i class="bi bi-diagram-3 me-1"></i>@L.T("Mixed")</span>';
+                      
+                  return `
+                  <label class="list-group-item d-flex gap-3 align-items-center p-3 hover-shadow-sm transition-all border-bottom border-light" style="cursor: pointer;">
+                      <input class="form-check-input flex-shrink-0 mt-0" type="checkbox" name="CourseIds" value="${Number(c.id)}" ${d.courseIds && d.courseIds.includes(c.id) ? 'checked' : ''} style="font-size: 1.5em;">
+                      <div class="d-flex flex-column w-100">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                              <strong class="fs-6 text-dark">${utsEscapeHtml(c.nameEn)} <span class="badge bg-light text-dark border ms-2">${utsEscapeHtml(c.code)}</span></strong>
+                              ${typeBadge}
+                          </div>
+                          <div class="text-muted small mb-2" dir="rtl" style="font-family: 'Cairo', sans-serif; font-size: 0.9em;">${utsEscapeHtml(c.nameAr)}</div>
+                          <div class="d-flex align-items-center text-secondary small gap-3 flex-wrap">
+                              <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-calendar-event me-1"></i>@L.T("Sessions/Week"): <span class="fw-bold text-dark">${Number(c.sessionsPerWeek) || 0}</span></div>
+                              <div class="bg-light px-2 py-1 rounded border"><i class="bi bi-book me-1"></i>@L.T("Lecture Hours"): <span class="fw-bold text-dark">${Number(c.lectureHours) || 0}</span></div>
+                              ${c.labHours > 0 ? `<div class="bg-light px-2 py-1 rounded border"><i class="bi bi-pc-display me-1"></i>@L.T("Lab Hours"): <span class="fw-bold text-dark">${Number(c.labHours) || 0}</span></div>` : ''}
+                          </div>
+                      </div>
+                  </label>`;
+              }).join('');
+          } else coursesContainer.innerHTML = '<div class="text-muted small p-3 text-center">@L.T("Select programs to load courses.")</div>';
+
+          // Set Availability Cells
+          cells.forEach(c => {
+              c.classList.remove('selected');
+              c.querySelector('.avail-input-cb').checked = false;
+          });
+          if (d.availabilityCells && Array.isArray(d.availabilityCells)) {
+              cells.forEach(c => {
+                  const val = c.getAttribute('data-val');
+                  if (d.availabilityCells.includes(val)) {
+                      c.classList.add('selected');
+                      c.querySelector('.avail-input-cb').checked = true;
+                  }
+              });
+          }
+
+          if (modalSel) bootstrap.Modal.getOrCreateInstance(document.querySelector(modalSel)).show();
+      } catch (e) {
+          alert('@L.T("Failed to load record.")');
+      }
+  });
+
+  document.addEventListener('click', async function(ev){
+    var btn = ev.target.closest('.btn-availability');
+    if (!btn) return;
+    ev.preventDefault();
+    var id = btn.getAttribute('data-id');
+    var name = btn.getAttribute('data-name') || '';
+    document.getElementById('availInstructorName').textContent = name;
+    var body = document.getElementById('availabilityBody');
+    body.innerHTML = '<div class="text-muted small p-3"><span class="spinner-border spinner-border-sm me-2"></span>@L.T("Loading...")</div>';
+    var modalEl = document.getElementById('availabilityModal');
+    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+    try {
+      var r = await fetch('/Instructors/AvailabilityPanel/' + id, { headers: { 'X-Requested-With':'XMLHttpRequest' }, credentials: 'same-origin' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      body.innerHTML = await r.text();
+    } catch (e) {
+      body.innerHTML = '<div class="alert alert-danger m-2 mb-0"><i class="bi bi-exclamation-triangle"></i> @L.T("Failed to load availability. Please try again.")</div>';
+    }
+  });
+
+  window.generateInstructorCode = function() {
+      const codeInput = document.getElementById('instructorCodeInput') || document.querySelector('[name="Code"]');
+      if (codeInput) {
+          codeInput.value = 'INS-' + Math.floor(1000 + Math.random() * 9000);
+      }
+  };
+
+})();
+</script>
+}
+

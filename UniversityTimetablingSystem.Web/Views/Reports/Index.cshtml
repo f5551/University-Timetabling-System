@@ -1,0 +1,433 @@
+﻿@using UniversityTimetablingSystem.Web.Helpers
+@{
+    ViewData["Title"] = L.T("Academic Reports Center");
+    var isAr = L.Lang() == "ar";
+}
+
+<style>
+    .report-hero {
+        background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+        border-radius: 1rem;
+        position: relative;
+        overflow: hidden;
+    }
+    .report-hero::after {
+        content: '';
+        position: absolute;
+        top: 0; right: 0; bottom: 0; left: 0;
+        background: url('data:image/svg+xml;utf8,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><path d="M0 100 Q 50 0 100 100 Z" fill="rgba(255,255,255,0.05)"/></svg>') no-repeat center bottom;
+        background-size: cover;
+        pointer-events: none;
+    }
+    .report-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border-radius: 0.75rem;
+        cursor: pointer;
+    }
+    .report-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
+    }
+    .filter-btn.active {
+        background-color: #0d6efd !important;
+        color: #fff !important;
+        border-color: #0d6efd !important;
+    }
+    .icon-box {
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
+    }
+
+    html[dir="rtl"] .report-card {
+        direction: rtl;
+        text-align: right;
+    }
+    html[dir="rtl"] .report-card .description {
+        direction: rtl;
+        text-align: right;
+    }
+    html[dir="rtl"] .report-card .card-actions {
+        direction: rtl;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <!-- Hero Section -->
+    <div class="report-hero text-white shadow-sm p-4 px-md-5 mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
+        <div>
+            <h2 class="fw-bold mb-2 d-flex align-items-center">
+                <i class="bi bi-file-earmark-bar-graph me-3 opacity-75"></i>
+                @(isAr ? "مركز التقارير الأكاديمية" : "Academic Reports Center")
+            </h2>
+            <p class="mb-0 text-white-50 fs-6" style="max-width: 600px;">
+                @(isAr ? "يمكنك البحث، الفلترة، وعرض التقارير الأكاديمية والتشغيلية لدعم اتخاذ القرار وتقييم الجداول." : "Search, filter, and view academic and operational reports to support decision making and evaluate timetables.")
+            </p>
+        </div>
+        <div class="d-flex gap-3">
+            <div class="bg-white bg-opacity-10 rounded p-3 text-center" style="min-width: 100px;">
+                <h3 class="fw-bold mb-0 text-white">10</h3>
+                <small class="text-white-50 text-uppercase" style="font-size: 0.75rem;">@(isAr ? "إجمالي التقارير" : "Total Reports")</small>
+            </div>
+            <div class="bg-white bg-opacity-10 rounded p-3 text-center" style="min-width: 100px;">
+                <h3 class="fw-bold mb-0 text-white">4</h3>
+                <small class="text-white-50 text-uppercase" style="font-size: 0.75rem;">@(isAr ? "الفئات" : "Categories")</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters & Search Bar -->
+    <div class="card border-0 shadow-sm rounded-4 mb-5">
+        <div class="card-body p-3 p-md-4">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="reportSearchInput" class="form-control border-start-0 bg-light px-0" placeholder="@(isAr ? "البحث في التقارير..." : "Search reports...")">
+                    </div>
+                </div>
+                <div class="col-12 col-md-8">
+                    <div class="d-flex flex-wrap gap-2 justify-content-md-end" id="categoryFilters">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill filter-btn active" data-filter="all">@(isAr ? "جميع التقارير" : "All Reports")</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill filter-btn" data-filter="program">@(isAr ? "البرامج" : "Program")</button>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill filter-btn" data-filter="instructor">@(isAr ? "المدرسين" : "Instructor")</button>
+                        <button type="button" class="btn btn-sm btn-outline-info rounded-pill filter-btn" data-filter="resource">@(isAr ? "الموارد" : "Resource")</button>
+                        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill filter-btn" data-filter="scheduling">@(isAr ? "الجدولة" : "Scheduling")</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reports Grid -->
+    <div class="row g-4" id="reportsGrid">
+        
+        <!-- =================== PROGRAM REPORTS =================== -->
+        
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="program" data-title="@L.T("Program Course Assignment Report").ToString().ToLower()" data-desc="@L.T("View assigned and unassigned courses within a specific program.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-primary border-4" onclick="window.location.href='@Url.Action("ProgramCourseAssignments")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-list-check fs-4"></i>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill">@L.T("ProgramCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Program Course Assignment Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("View assigned and unassigned courses within a specific program.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-eye me-1"></i> @L.T("View")</span>
+                        <a href="@Url.Action("ProgramCourseAssignments")" class="btn btn-sm btn-primary rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="program" data-title="@L.T("Program Readiness Report").ToString().ToLower()" data-desc="@L.T("Check if a program is fully ready for timetable generation.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-primary border-4" onclick="window.location.href='@Url.Action("ProgramReadiness")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-shield-check fs-4"></i>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill">@L.T("ProgramCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Program Readiness Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Check if a program is fully ready for timetable generation.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-lightning-charge me-1"></i> @L.T("PlanningCategory")</span>
+                        <a href="@Url.Action("ProgramReadiness")" class="btn btn-sm btn-primary rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="program" data-title="@L.T("Courses by Program Report").ToString().ToLower()" data-desc="@L.T("List all courses associated with a specific program and their details.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-primary border-4" onclick="window.location.href='@Url.Action("CoursesByProgram")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-book fs-4"></i>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill">@L.T("ProgramCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Courses by Program Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("List all courses associated with a specific program and their details.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-eye me-1"></i> @L.T("View")</span>
+                        <a href="@Url.Action("CoursesByProgram")" class="btn btn-sm btn-primary rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================== INSTRUCTOR REPORTS =================== -->
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="instructor" data-title="@L.T("Instructor Assignment Report").ToString().ToLower()" data-desc="@L.T("Review the courses and groups assigned to each instructor.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-success border-4" onclick="window.location.href='@Url.Action("InstructorAssignments")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-success-subtle text-success">
+                            <i class="bi bi-person-badge fs-4"></i>
+                        </div>
+                        <span class="badge bg-success-subtle text-success rounded-pill">@L.T("InstructorCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Instructor Assignment Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Review the courses and groups assigned to each instructor.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-gear me-1"></i> @L.T("OperationalCategory")</span>
+                        <a href="@Url.Action("InstructorAssignments")" class="btn btn-sm btn-success text-white rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="instructor" data-title="@L.T("Instructor Workload Report").ToString().ToLower()" data-desc="@L.T("Analyze instructor teaching load and identify overloaded staff.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-success border-4" onclick="window.location.href='@Url.Action("InstructorWorkload")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-success-subtle text-success">
+                            <i class="bi bi-speedometer2 fs-4"></i>
+                        </div>
+                        <span class="badge bg-success-subtle text-success rounded-pill">@L.T("InstructorCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Instructor Workload Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Analyze instructor teaching load and identify overloaded staff.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-graph-up me-1"></i> @L.T("Analysis")</span>
+                        <a href="@Url.Action("InstructorWorkload")" class="btn btn-sm btn-success text-white rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================== RESOURCE REPORTS =================== -->
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="resource" data-title="@L.T("Room Utilization Report").ToString().ToLower()" data-desc="@L.T("Analyze how rooms are utilized across the generated timetables.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-info border-4" onclick="window.location.href='@Url.Action("RoomUtilization")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-info-subtle text-info-emphasis">
+                            <i class="bi bi-door-open fs-4"></i>
+                        </div>
+                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill">@L.T("ResourceCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Room Utilization Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Analyze how rooms are utilized across the generated timetables.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-pie-chart me-1"></i> @L.T("MonitoringCategory")</span>
+                        <a href="@Url.Action("RoomUtilization")" class="btn btn-sm btn-info text-dark rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="resource" data-title="@L.T("Student Group Load Report").ToString().ToLower()" data-desc="@L.T("Review the weekly load and scheduled sessions for student groups.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-info border-4" onclick="window.location.href='@Url.Action("StudentGroupLoad")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-info-subtle text-info-emphasis">
+                            <i class="bi bi-people fs-4"></i>
+                        </div>
+                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill">@L.T("StudentCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Student Group Load Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Review the weekly load and scheduled sessions for student groups.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-journal-text me-1"></i> @L.T("ReviewCategory")</span>
+                        <a href="@Url.Action("StudentGroupLoad")" class="btn btn-sm btn-info text-dark rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================== SCHEDULING REPORTS =================== -->
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="scheduling" data-title="@L.T("Unscheduled Sessions Report").ToString().ToLower()" data-desc="@L.T("List all sessions that the scheduler failed to place in the timetable.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-warning border-4" onclick="window.location.href='@Url.Action("UnscheduledSessions")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-warning-subtle text-warning-emphasis">
+                            <i class="bi bi-calendar-x fs-4"></i>
+                        </div>
+                        <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">@L.T("ScheduleCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Unscheduled Sessions Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("List all sessions that the scheduler failed to place in the timetable.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-bug me-1"></i> @L.T("DiagnosisCategory")</span>
+                        <a href="@Url.Action("UnscheduledSessions")" class="btn btn-sm btn-warning text-dark rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="scheduling" data-title="@L.T("Conflicts Report").ToString().ToLower()" data-desc="@L.T("Review post-generation conflicts such as double bookings.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-danger border-4" onclick="window.location.href='@Url.Action("Conflicts")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-danger-subtle text-danger">
+                            <i class="bi bi-exclamation-triangle fs-4"></i>
+                        </div>
+                        <span class="badge bg-danger-subtle text-danger rounded-pill">@L.T("ScheduleCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Conflicts Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Review post-generation conflicts such as double bookings.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-exclamation-circle me-1"></i> @L.T("Critical")</span>
+                        <a href="@Url.Action("Conflicts")" class="btn btn-sm btn-danger rounded-pill px-3 fw-medium text-white">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4 report-item" data-category="scheduling" data-title="@L.T("Timetable Quality Report").ToString().ToLower()" data-desc="@L.T("High-level KPI indicators evaluating the generated timetable quality.").ToString().ToLower()">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-primary border-4" onclick="window.location.href='@Url.Action("TimetableQuality")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-star fs-4"></i>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill">@L.T("QualityCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Timetable Quality Report")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("High-level KPI indicators evaluating the generated timetable quality.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="badge bg-light text-dark border"><i class="bi bi-award me-1"></i> @L.T("KpiCategory")</span>
+                        <a href="@Url.Action("TimetableQuality")" class="btn btn-sm btn-primary rounded-pill px-3 fw-medium">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- Practical Capacity Audit -->
+        <div class="col-md-6 col-lg-4 report-item" data-category="quality">
+            <div class="card h-100 shadow-sm border-0 report-card border-top border-warning border-4" onclick="window.location.href='@Url.Action("PracticalCapacityAudit")'">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="icon-box bg-warning-subtle text-warning">
+                            <i class="bi bi-diagram-3 fs-4"></i>
+                        </div>
+                        <span class="badge bg-warning-subtle text-warning rounded-pill">@L.T("PracticalCategory")</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">@L.T("Practical Capacity Audit")</h5>
+                    <p class="text-muted small mb-4 flex-grow-1">@L.T("Audit physical lab capacity versus required practical sessions with reconciliation details.")</p>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="text-warning small fw-bold"><i class="bi bi-clock-history me-1"></i>@L.T("Real-time")</span>
+                        <a href="@Url.Action("PracticalCapacityAudit")" class="btn btn-sm btn-warning rounded-pill px-3 fw-medium text-dark">
+                            @L.T("View Report") <i class="bi bi-arrow-right-short"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State (Hidden by Default) -->
+        <div class="col-12 text-center py-5 d-none" id="emptyState">
+            <div class="text-muted mb-3">
+                <i class="bi bi-search" style="font-size: 3rem;"></i>
+            </div>
+            <h5 class="text-muted">@(isAr ? "لم يتم العثور على تقارير تطابق بحثك." : "No reports found matching your search.")</h5>
+            <button type="button" class="btn btn-outline-secondary mt-3 rounded-pill" onclick="resetFilters()">
+                @(isAr ? "مسح عوامل التصفية" : "Clear Filters")
+            </button>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('reportSearchInput');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const reportItems = document.querySelectorAll('.report-item');
+            const emptyState = document.getElementById('emptyState');
+
+            let currentCategory = 'all';
+            let currentSearch = '';
+
+            function filterReports() {
+                let visibleCount = 0;
+                
+                reportItems.forEach(item => {
+                    const category = item.getAttribute('data-category');
+                    const title = item.getAttribute('data-title') || '';
+                    const desc = item.getAttribute('data-desc') || '';
+                    
+                    const matchCategory = currentCategory === 'all' || category === currentCategory;
+                    const matchSearch = currentSearch === '' || title.includes(currentSearch) || desc.includes(currentSearch);
+
+                    if (matchCategory && matchSearch) {
+                        item.classList.remove('d-none');
+                        visibleCount++;
+                    } else {
+                        item.classList.add('d-none');
+                    }
+                });
+
+                if (visibleCount === 0) {
+                    emptyState.classList.remove('d-none');
+                } else {
+                    emptyState.classList.add('d-none');
+                }
+            }
+
+            // Search listener
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    currentSearch = e.target.value.toLowerCase();
+                    filterReports();
+                });
+            }
+
+            // Filter listener
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentCategory = this.getAttribute('data-filter');
+                    filterReports();
+                });
+            });
+
+            window.resetFilters = function() {
+                if(searchInput) searchInput.value = '';
+                currentSearch = '';
+                filterBtns.forEach(b => {
+                    if(b.getAttribute('data-filter') === 'all') {
+                        b.classList.add('active');
+                        currentCategory = 'all';
+                    } else {
+                        b.classList.remove('active');
+                    }
+                });
+                filterReports();
+            };
+        });
+    </script>
+}

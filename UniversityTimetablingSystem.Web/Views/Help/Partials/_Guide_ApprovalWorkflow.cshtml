@@ -1,0 +1,74 @@
+<div class="card guide-card mb-4 border-0">
+    <div class="card-body p-4 p-md-5">
+        <h2 class="fw-bolder mb-3 text-success d-flex align-items-center">
+            <span class="bg-success text-white rounded p-2 me-3 d-inline-flex shadow-sm"><i class="bi bi-check-all"></i></span>
+            @L.T("Approval Workflow")
+        </h2>
+        <p class="lead text-secondary mb-5">Ensure quality and accountability. A generated timetable must navigate a strict, multi-tiered review process before it can be published to students and faculty.</p>
+
+        <h4 class="fw-bold mt-4 mb-4 text-dark border-bottom pb-2">@L.T("The Hierarchy")</h4>
+        
+        <!-- Premium HTML Flow Diagram -->
+        <div class="flow-container mb-5 shadow-sm">
+            <div class="flow-node highlight"><i class="bi bi-person-workspace me-2"></i>Academic Coordinator<br><small class="text-white-50">(Submits)</small></div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node"><i class="bi bi-person-video2 me-2"></i>Head of Department<br><small class="text-muted">(Reviews content)</small></div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-warning border-warning bg-warning bg-opacity-10"><i class="bi bi-award me-2"></i>Quality Officer<br><small class="text-muted">(Checks standards)</small></div>
+            <i class="bi bi-chevron-right flow-arrow"></i>
+            <div class="flow-node text-success border-success bg-success bg-opacity-10"><i class="bi bi-person-badge me-2"></i>Dean<br><small class="text-muted">(Final Approval)</small></div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-7 pe-md-4">
+                <h4 class="fw-bold mb-4 text-dark">@L.T("Status Lifecycle")</h4>
+                <div class="card border-0 bg-light rounded-4 p-4 mb-4">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-3 d-flex align-items-center">
+                            <span class="badge bg-secondary rounded-pill px-3 py-2 me-3" style="width: 120px;">@L.T("Draft")</span>
+                            <span class="text-secondary">@L.T("Editable. Parameters are being configured.")</span>
+                        </li>
+                        <li class="mb-3 d-flex align-items-center">
+                            <span class="badge bg-info rounded-pill px-3 py-2 me-3" style="width: 120px;">@L.T("Generated")</span>
+                            <span class="text-secondary">@L.T("Algorithm finished. Awaiting submission.")</span>
+                        </li>
+                        <li class="mb-3 d-flex align-items-center">
+                            <span class="badge bg-warning text-dark rounded-pill px-3 py-2 me-3" style="width: 120px;">@L.T("Pending")</span>
+                            <span class="text-secondary">@L.T("Currently traversing the approval matrix. Locked from editing.")</span>
+                        </li>
+                        <li class="mb-3 d-flex align-items-center">
+                            <span class="badge bg-danger rounded-pill px-3 py-2 me-3" style="width: 120px;">@L.T("Rejected")</span>
+                            <span class="text-secondary">@L.T("A reviewer denied it. It returns to the Coordinator with comments.")</span>
+                        </li>
+                        <li class="mb-0 d-flex align-items-center">
+                            <span class="badge bg-success rounded-pill px-3 py-2 me-3" style="width: 120px;">@L.T("Approved")</span>
+                            <span class="text-secondary">@L.T("All reviewers signed off. Ready to Publish.")</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="alert alert-danger mt-4 d-flex align-items-start border-0 border-start border-danger border-4 rounded shadow-sm bg-danger bg-opacity-10">
+                    <i class="bi bi-x-circle-fill fs-3 text-danger me-3"></i>
+                    <div>
+                        <h6 class="alert-heading fw-bold mb-1">@L.T("Rejection Consequence")</h6>
+                        <p class="mb-0 text-dark">If any single role in the matrix clicks Reject, the entire timetable immediately falls to the <code>Rejected</code> status. The Coordinator must clone or edit the draft, address the reviewer's mandatory comments, and restart the submission process.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-5 text-center mt-4 mt-md-0">
+                <figure class="figure w-100 h-100 d-flex flex-column justify-content-center align-items-center p-3 bg-light rounded-4 border">
+                    <img src="/images/help/approval/approval-workflow.svg" class="figure-img img-fluid rounded shadow-sm help-image-thumbnail w-100 border" alt="Approval Matrix visualization" onclick="openImageModal(this.src, 'Visual representation of the approval matrix required for a specific department.')">
+                    <figcaption class="figure-caption text-center mt-3"><span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-zoom-in me-1"></i>@L.T("Approval Matrix"): @L.T("Click to enlarge")</span></figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <hr class="my-5 border-light">
+        <h5 class="fw-bold text-dark mb-3">@L.T("Related Topics")</h5>
+        <div class="d-flex flex-wrap gap-3">
+            <button class="btn btn-outline-info rounded-pill px-4" onclick="goToTab('tab-my-approval')"><i class="bi bi-inbox me-2"></i>@L.T("My Approval Queue")</button>
+            <button class="btn btn-outline-secondary rounded-pill px-4" onclick="goToTab('tab-users')"><i class="bi bi-people me-2"></i>@L.T("Roles & Permissions")</button>
+        </div>
+    </div>
+</div>

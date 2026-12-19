@@ -1,0 +1,62 @@
+@model EntityReportRow
+<div class="details-panel">
+  <div class="details-head">
+    <div class="dh-left">
+      <div class="dh-title">@Model.NameEn</div>
+      <div class="dh-subtitle">@Model.NameAr</div>
+      <div class="dh-meta">
+        <span class="code-badge"><i class="bi bi-hash"></i>@Model.Code</span>
+        @{ var st = Model.Status.Replace(" ", "").ToLower(); }
+        <span class="badge-status badge-@st">@L.T(Model.Status)</span>
+        @if (!Model.IsActive) { <span class="badge-status badge-muted">@L.T("Inactive")</span> }
+      </div>
+    </div>
+    <div class="dh-right">
+      <div class="dh-completion">
+        <div class="dh-pct">@Model.CompletionPct<span>%</span></div>
+        <div class="dh-pct-lbl">@L.T("Completion")</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="details-metrics">
+    <div class="dm-card"><div class="dm-icon"><i class="bi bi-diagram-3"></i></div><div><div class="dm-lbl">@L.T("Departments")</div><div class="dm-val">@Model.DepartmentsCount</div></div></div>
+    <div class="dm-card"><div class="dm-icon"><i class="bi bi-mortarboard"></i></div><div><div class="dm-lbl">@L.T("Programs")</div><div class="dm-val">@Model.ProgramsCount</div></div></div>
+    <div class="dm-card"><div class="dm-icon"><i class="bi bi-book"></i></div><div><div class="dm-lbl">@L.T("Courses")</div><div class="dm-val">@Model.CoursesCount</div></div></div>
+    <div class="dm-card"><div class="dm-icon"><i class="bi bi-person-badge"></i></div><div><div class="dm-lbl">@L.T("Instructors")</div><div class="dm-val">@Model.InstructorsCount</div></div></div>
+    <div class="dm-card"><div class="dm-icon"><i class="bi bi-people"></i></div><div><div class="dm-lbl">@L.T("Groups")</div><div class="dm-val">@Model.GroupsCount</div></div></div>
+    <div class="dm-card @(Model.ConflictsCount > 0 ? "dm-danger" : "")"><div class="dm-icon"><i class="bi bi-exclamation-triangle"></i></div><div><div class="dm-lbl">@L.T("Conflicts")</div><div class="dm-val">@Model.ConflictsCount</div></div></div>
+  </div>
+
+  <div class="details-grid">
+    <div class="details-card">
+      <div class="dc-head"><i class="bi bi-calendar-week"></i> @L.T("Scheduling Summary")</div>
+      <div class="dc-body">
+        <div class="row g-3">
+          <div class="col-4 text-center"><div class="text-muted small">@L.T("Required")</div><div class="fs-5 fw-bold">@Model.RequiredSessions</div></div>
+          <div class="col-4 text-center"><div class="text-muted small">@L.T("Scheduled")</div><div class="fs-5 fw-bold text-success">@Model.ScheduledSessions</div></div>
+          <div class="col-4 text-center"><div class="text-muted small">@L.T("Unscheduled")</div><div class="fs-5 fw-bold @(Model.UnscheduledSessions > 0 ? "text-warning" : "text-muted")">@Model.UnscheduledSessions</div></div>
+        </div>
+        <div class="progress thick-progress mt-3"><div class="progress-bar @(Model.CompletionPct >= 90 ? "bg-success" : Model.CompletionPct >= 60 ? "bg-warning" : "bg-danger")" style="width:@Model.CompletionPct%">@Model.CompletionPct%</div></div>
+      </div>
+    </div>
+
+    <div class="details-card">
+      <div class="dc-head"><i class="bi bi-list-check"></i> @L.T("Issues")</div>
+      <div class="dc-body">
+        @if (!Model.Issues.Any() && Model.ConflictsCount == 0) {
+          <div class="empty-state-inline">
+            <i class="bi bi-check2-circle text-success"></i>
+            <div><div class="fw-semibold">@L.T("This college is ready for scheduling.")</div>
+              <div class="text-muted small">@L.T("No issues or conflicts detected.")</div></div>
+          </div>
+        } else {
+          <ul class="issue-list">
+            @if (Model.ConflictsCount > 0) { <li><i class="bi bi-exclamation-triangle-fill text-danger"></i> @Model.ConflictsCount @L.T("scheduling conflict(s) detected.")</li> }
+            @foreach (var i in Model.Issues) { <li><i class="bi bi-dot"></i> @L.T(i)</li> }
+          </ul>
+        }
+      </div>
+    </div>
+  </div>
+</div>

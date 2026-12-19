@@ -1,0 +1,151 @@
+﻿@using UniversityTimetablingSystem.Application.DTOs.Dashboard
+@model DashboardIndexDto
+@{
+    var s = Model.InstructorSummary!;
+}
+
+@if (!s.HasLinkedProfile)
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-person-slash fs-1 d-block mb-3 text-muted"></i>
+            <h4>@L.T("No instructor profile linked to this account")</h4>
+            <p class="text-muted">@L.T("Please contact the administrator to link your account to an instructor profile to view your schedule.")</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-primary text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("My Courses")</h6>
+                    <h3 class="mb-0">@s.MyCourses</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-info text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("My Weekly Sessions")</h6>
+                    <h3 class="mb-0">@s.MyWeeklySessions</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-success text-white border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="mb-2 opacity-75">@L.T("Today Schedule")</h6>
+                    <h3 class="mb-0">@s.MyTodaySessions</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card kpi-card bg-light text-dark border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="text-muted mb-2">@L.T("My Student Groups")</h6>
+                    <h3 class="mb-0">@s.MyStudentGroups</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Today Schedule")</h5>
+                </div>
+                <div class="card-body px-4">
+                    @if (!s.TodaySchedule.Any())
+                    {
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-cup-hot fs-2 d-block mb-2"></i>
+                            <span>@L.T("No sessions scheduled for today. Enjoy your day!")</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive mt-3">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>@L.T("Time")</th>
+                                        <th>@L.T("Course")</th>
+                                        <th>@L.T("Group")</th>
+                                        <th>@L.T("Room")</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var sess in s.TodaySchedule)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-primary">@sess.TimeRange</td>
+                                            <td>@sess.CourseName</td>
+                                            <td>@sess.GroupName</td>
+                                            <td><span class="badge bg-secondary">@sess.RoomName</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Upcoming Sessions")</h5>
+                </div>
+                <div class="card-body px-4">
+                    @if (!s.UpcomingSessions.Any())
+                    {
+                        <div class="text-center py-3 text-muted small">
+                            @L.T("No upcoming sessions.")
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="list-group list-group-flush mt-2">
+                            @foreach (var sess in s.UpcomingSessions)
+                            {
+                                <li class="list-group-item px-0">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-0 fw-bold">@sess.CourseName</h6>
+                                            <small class="text-muted">@sess.Day "¢ @sess.TimeRange</small>
+                                        </div>
+                                        <span class="badge bg-light text-dark">@sess.RoomName</span>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-white pb-0 border-0 pt-4 px-4">
+                    <h5 class="fw-bold mb-0">@L.T("Quick Links")</h5>
+                </div>
+                <div class="card-body px-4">
+                    <div class="d-grid gap-2 mt-2">
+                        <a href="/InstructorDashboard" class="btn btn-outline-primary text-start"><i class="bi bi-calendar3 me-2"></i> @L.T("My Full Timetable")</a>
+                        @inject UniversityTimetablingSystem.Infrastructure.Services.IPermissionService PermSvc
+                        @if (await PermSvc.HasPermissionAsync(int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? "0"), "Courses.View"))
+                        {
+                            <a href="/Courses" class="btn btn-outline-secondary text-start"><i class="bi bi-book me-2"></i> @L.T("My Courses")</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+
+

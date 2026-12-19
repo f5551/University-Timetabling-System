@@ -1,0 +1,44 @@
+﻿@model UniversityTimetablingSystem.Web.ViewModels.Reports.ReportPrintMetadataVm
+@using UniversityTimetablingSystem.Web.Helpers
+@{
+    var isAr = L.Lang() == "ar";
+}
+<div class="report-filters-section mb-3">
+    <h4>@(isAr ? "معلومات التقرير" : "Report Information")</h4>
+    <div class="report-meta-grid">
+        <div class="report-meta-item">
+            <strong>@(isAr ? "اسم التقرير" : "Report Name"):</strong> @Model.ReportTitle
+        </div>
+        <div class="report-meta-item">
+            <strong>@(isAr ? "الفئة" : "Category"):</strong> @Model.ReportCategory
+        </div>
+        
+        @if (!string.IsNullOrEmpty(Model.SemesterName))
+        {
+            <div class="report-meta-item">
+                <strong>@(isAr ? "الفصل الدراسي" : "Semester"):</strong> @Model.SemesterName
+            </div>
+        }
+        
+        @if (!string.IsNullOrEmpty(Model.ProgramName))
+        {
+            <div class="report-meta-item">
+                <strong>@(isAr ? "البرنامج" : "Program"):</strong> @Model.ProgramName
+            </div>
+        }
+        
+        @if (Model.StudyYear.HasValue && Model.StudyYear > 0)
+        {
+            <div class="report-meta-item">
+                <strong>@(isAr ? "السنة الدراسية" : "Study Year"):</strong> @Model.StudyYear
+            </div>
+        }
+        
+        @if (!string.IsNullOrEmpty(Model.ScopeLabel))
+        {
+            <div class="report-meta-item">
+                <strong>@(isAr ? "النطاق" : "Scope"):</strong> @Model.ScopeLabel
+            </div>
+        }
+    </div>
+</div>
