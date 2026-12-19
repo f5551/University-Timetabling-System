@@ -97,6 +97,23 @@ UniversityTimetablingSystem/
 
 ---
 
+## 🧪 سيناريوهات الاختبار وضمان الجودة (Quality Assurance & Test Scenarios)
+
+يُطبّق النظام مجموعة من قواعد التحقق وضمان الجودة المدمجة مباشرةً داخل محرك الجدولة (`Scheduler.cs`) وخدمات الاعتماد وكشف التعارضات لضمان سلامة الجداول قبل النشر. يوضّح الجدول التالي أبرز سيناريوهات التحقق الفعلية المطبّقة في النظام (بينما يُخطط لإضافة اختبارات وحدة وتكامل آلية `xUnit` في إصدار `v1.1.0` ضمن خارطة الطريق):
+
+| السيناريو (Scenario) | نوع الفحص (Type) | السلوك المتوقع (Expected Behavior) | الحالة (Status) |
+| :--- | :---: | :--- | :---: |
+| **منع تضارب القاعات (داخلياً وعبر الجداول)**<br/>*Room Double-Booking & Cross-Timetable Prevention* | قيد جدولة<br/>`Scheduling Constraint` | يمنع حجز نفس القاعة في نفس اليوم والفترة الزمنية داخل الجدول أو عبر الجداول النشطة (`GloballyReservedRoomSlots`)، ويستبعد القاعات خارج الخدمة (`OutOfService`). | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **منع تضارب المحاضرين وفحص التفرغ**<br/>*Instructor Overlap & Availability Enforcement* | قيد جدولة<br/>`Scheduling Constraint` | يمنع إسناد محاضر لأكثر من حصة في نفس التوقيت، ويستبعد المحاضرين غير النشطين، ويتحقق من جدول التفرغ (`InstructorAvailability`) وفصل النظري عن العملي. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **التحقق من سعة القاعة وتقسيم المعامل**<br/>*Room Capacity & Lab Subgroup Splitting* | سعة وموارد<br/>`Capacity & Resources` | يتحقق من توافق نوع القاعة والتجهيزات (جهاز عرض / حواسيب) وسعتها مقارنةً بعدد طلاب الشعبة أو المجموعة الفرعية (`StudentCount`) مع دعم التقسيم التلقائي للمعامل. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **منع تضارب الشعب والحد اليومي للساعات**<br/>*Group Conflict & Daily Hour Cap* | سلامة الجدولة<br/>`Scheduling Integrity` | يمنع تداخل حصص الشعبة الرئيسية أو مجموعاتها الفرعية (`Sequence`)، ويفرض الحد الأقصى للساعات اليومية (`MaxHoursPerGroupPerDay`) والنوافذ المتتالية للمواد النظرية (3 ساعات). | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **كشف التعارضات وتتبع سلامة الجدول**<br/>*Conflict Detection & Health Tracking* | تكامل البيانات<br/>`Integrity Gate` | يرصد `TimetableHealthTrackingInterceptor` أي تعديل تلقائياً، ويمنع إرسال الجدول للاعتماد عند وجود تعارضات حرجة معلّقة (`Critical / Pending`) أو حصص غير مجدولة. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **مسار الاعتماد الإداري متعدد المراحل**<br/>*3-Stage Scoped Approval Workflow* | حوكمة ومسار عمل<br/>`Workflow & RBAC` | يفرض التسلسل الإلزامي (`رئيس القسم ← مسؤول الجودة ← عميد الكلية`) مقيداً بنطاق الكلية والقسم (`CollegeId` / `DepartmentId`) مع قفل الجداول المعتمدة والمنشورة. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **حوكمة الصلاحيات والأمان**<br/>*RBAC, CSRF & XSS Protection* | أمان<br/>`Security Validation` | يتحقق من نشاط المستخدم (`IsActive`) وصلاحياته التفصيلية (`IPermissionService`)، ويحمي نقاط التعديل بـ `Anti-Forgery Tokens` وتشفير `PBKDF2-SHA256` وترميم مخرجات العرض ضد XSS. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+| **سلامة الواجهة ثنائية اللغة (RTL / LTR)**<br/>*Bilingual UI & Layout Integrity* | واجهة وتوطين<br/>`UI / Localization` | يدعم التبديل الكامل بين العربية (`RTL`) والإنجليزية (`LTR`) عبر `RequestLocalizationOptions` مع واجهات Bootstrap 5 وVanilla JS خالصة. | ✅ مطبّق ومفعّل<br/>`Enforced` |
+
+---
+
 ## 🗺️ خارطة الطريق المستقبلية (Roadmap)
 
 - [x] **v1.0.0** — إطلاق النسخة المؤسسية الكاملة (Clean Architecture، محرك الجدولة ثلاثي المراحل، تقسيم المعامل، دورة الاعتماد، الأمان المتقدم PBKDF2/RBAC/CSRF/XSS، وخط CI).
